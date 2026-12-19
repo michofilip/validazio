@@ -2,8 +2,8 @@ ThisBuild / version := "0.1.0-SNAPSHOT"
 
 ThisBuild / scalaVersion := "3.8.3"
 
-val zioVersion        = "2.1.26"
-val zioPreludeVersion = "1.0.0-RC47"
+val zioVersion        = "2.1.28"
+val zioPreludeVersion = "1.0.0-RC49"
 
 val dependencies = Seq[ModuleID](
   "dev.zio" %% "zio"         % zioVersion,
