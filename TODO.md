@@ -6,10 +6,9 @@ Poniższe propozycje wynikają ze statycznego przeglądu `core`, testów i przyk
 
 ## Priorytety
 
-- [ ] **1. Zachować pełną ścieżkę błędu w zagnieżdżonych obiektach.**
-  W `Example03.scala` etykieta `name` nie zawiera informacji o kolekcji, a `ForEachValidator` nie dodaje indeksu ani klucza. Dwa różne błędy mogą więc dać ten sam komunikat `name is required`.
-  - [ ] Przechowywać w `ValidationFailure` ścieżkę złożoną z pól, indeksów i kluczy. Przy składaniu walidatorów dodawać kontekst rodzica bez utraty etykiety dziecka.
-  - [ ] Formatowanie ścieżki zostawić `ValidationFailureDescriptor`. Sprawdzić, że błędy z jednego wywołania można rozróżnić jako `listOfChildren[1].name` i `mapOfChildren["Ala"].name`.
+- [x] **1. Zachować pełną ścieżkę błędu w zagnieżdżonych obiektach.**
+  - [x] `ValidationError` łączy przyczynę (`ValidationFailure`) ze ścieżką (`Path`). Segmenty `Field`, `Index` i `Key` zachowują kontekst rodzica oraz położenie dziecka w kolekcji.
+  - [x] `ValidationFailureDescriptor` formatuje komunikat. `ValidatorSpec` sprawdza osobno segmenty i tekst błędów z jednego wywołania, m.in. `listOfChildren[1].name` i `mapOfChildren["Ala"].name`.
 - [ ] **2. Upewnić się, że `sbt test` uruchamia `ValidatorSpec`.**
   W `build.sbt` jest `zio-test`, ale brakuje [integracji z sbt](https://zio.dev/reference/test/installation). Dodać `"dev.zio" %% "zio-test-sbt" % zioVersion % Test` i sprawdzić w raporcie nazwę specyfikacji oraz liczbę wykonanych testów, nie tylko kod wyjścia.
 - [ ] **3. Odroczyć walidację w `validateZIO`.**
