@@ -7,9 +7,13 @@ import zio.test.*
 
 object ValidatorSpec extends ZIOSpecDefault {
   private case class Child(name: Option[String])
-  private case class Parent(requiredChild: Option[Child], listOfChildren: List[Child], mapOfChildren: Map[String, Child])
+  private case class Parent(
+      requiredChild: Option[Child],
+      listOfChildren: List[Child],
+      mapOfChildren: Map[String, Child],
+  )
 
-  private val child         = labeled("name")(required[String]).contraMap[Child](_.name)
+  private val child         = required[String].label("name").contraMap[Child](_.name)
   private val requiredChild = labeled("requiredChild")(required[Child] >> child)
   private given Validator[Parent, (String, List[String], Map[String, String])] =
     requiredChild.contraMap[Parent](_.requiredChild) ++
@@ -30,12 +34,12 @@ object ValidatorSpec extends ZIOSpecDefault {
       suite("validation paths")(
         test("distinguishes a missing child from a missing name") {
           given Validator[Option[Child], String] = requiredChild
-          val field = Field(Label("requiredChild"))
+          val field                              = Field("requiredChild")
 
           for {
             absent  <- validateZIO(Option.empty[Child]).flip
             unnamed <- validateZIO(Option(Child(None))).flip
-          } yield assertTrue(absent == Chunk(missing(field)), unnamed == Chunk(missing(field, Field(Label("name")))))
+          } yield assertTrue(absent == Chunk(missing(field)), unnamed == Chunk(missing(field, Field("name"))))
         },
         test("accumulates list errors at their original zero-based indices") {
           given Validator[List[Child], List[String]] = child.list
@@ -43,7 +47,7 @@ object ValidatorSpec extends ZIOSpecDefault {
           for {
             errors <- validateZIO(List(Child(None), Child(Some("Ola")), Child(None))).flip
           } yield assertTrue(
-            errors == Chunk(missing(Index(0), Field(Label("name"))), missing(Index(2), Field(Label("name")))),
+            errors == Chunk(missing(Index(0), Field("name")), missing(Index(2), Field("name"))),
           )
         },
         test("allows an absent optional child and adds no segment for a present one") {
@@ -52,14 +56,14 @@ object ValidatorSpec extends ZIOSpecDefault {
           for {
             absent  <- validateZIO(Option.empty[Child])
             unnamed <- validateZIO(Option(Child(None))).flip
-          } yield assertTrue(absent.isEmpty, unnamed == Chunk(missing(Field(Label("name")))))
+          } yield assertTrue(absent.isEmpty, unnamed == Chunk(missing(Field("name"))))
         },
         test("does not index set elements") {
           given Validator[Set[Child], Set[String]] = labeled("children")(child.set)
 
           for {
             errors <- validateZIO(Set(Child(None))).flip
-          } yield assertTrue(errors == Chunk(missing(Field(Label("children")), Field(Label("name")))))
+          } yield assertTrue(errors == Chunk(missing(Field("children"), Field("name"))))
         },
         test("preserves the original keys when transforming map values") {
           given Validator[Map[Int, Child], Map[Int, String]] = child.keyValuePairs[Int]
@@ -70,19 +74,19 @@ object ValidatorSpec extends ZIOSpecDefault {
         },
         test("passes the original key to a custom descriptor") {
           given Validator[Map[Int, Child], Map[Int, String]] = child.keyValuePairs[Int]
-          val descriptor: ValidationFailureDescriptor[Path] = _.path
+          val descriptor: ValidationFailureDescriptor[Path]  = _.path
 
           for {
             paths <- validateZIOWithDescriptor(descriptor)(Map(42 -> Child(None))).flip
-          } yield assertTrue(paths == Chunk(Path(Vector(Key(42), Field(Label("name"))))))
+          } yield assertTrue(paths == Chunk(Path(Vector(Key(42), Field("name")))))
         },
         test("keeps separate paths for all failures in the same parent") {
-          val name = Field(Label("name"))
+          val name     = Field("name")
           val expected = Set(
-            missing(Field(Label("requiredChild")), name),
-            missing(Field(Label("listOfChildren")), Index(1), name),
-            missing(Field(Label("mapOfChildren")), Key("Ala"), name),
-            missing(Field(Label("mapOfChildren")), Key("Ela"), name),
+            missing(Field("requiredChild"), name),
+            missing(Field("listOfChildren"), Index(1), name),
+            missing(Field("mapOfChildren"), Key("Ala"), name),
+            missing(Field("mapOfChildren"), Key("Ela"), name),
           )
 
           for {
@@ -100,7 +104,7 @@ object ValidatorSpec extends ZIOSpecDefault {
           )
         },
         test("escapes string keys and renders other keys without quotes") {
-          val error = missing(Key(42), Key("A\"l\\a"), Field(Label("name")))
+          val error = missing(Key(42), Key("A\"l\\a"), Field("name"))
 
           assertTrue(
             ValidationFailureDescriptor.defaultDescriptor.describe(error) == """[42]["A\"l\\a"].name is required""",

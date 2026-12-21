@@ -59,8 +59,8 @@ sealed trait Validator[In, Out] {
   final def unless(predicate: => Boolean): Validator[In, Option[Out]] =
     when(!predicate)
 
-  final def label(label: Label): Validator[In, Out] =
-    LabelValidator(this, label)
+  final def label(name: String): Validator[In, Out] =
+    LabelValidator(this, name)
 }
 
 object Validator {
@@ -166,10 +166,10 @@ object Validator {
 
   private[validazio] case class LabelValidator[In, Out](
       private val validator: Validator[In, Out],
-      private val label: Label,
+      private val name: String,
   ) extends Validator[In, Out] {
     override def validate(value: In, path: Path): Validation[ValidationError, Out] =
-      validator.validate(value, path.addLabel(label))
+      validator.validate(value, path.addField(name))
   }
 
 }

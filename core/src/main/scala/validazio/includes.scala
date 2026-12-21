@@ -18,7 +18,7 @@ def validateZIOWithDefaultDescriptor[In, Out](
   validateZIOWithDescriptor(ValidationFailureDescriptor.defaultDescriptor)(value)
 
 def labeled[In, Out](label: String)(validator: Validator[In, Out]): Validator[In, Out] =
-  validator.label(Label(label))
+  validator.label(label)
 
 def id[T]: Validator[T, T] =
   IdValidator()

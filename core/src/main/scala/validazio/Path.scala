@@ -1,7 +1,7 @@
 package validazio
 
 enum PathSegment {
-  case Field(label: Label)
+  case Field(name: String)
   case Index(index: Int)
   case Key[K](key: K)
 }
@@ -9,17 +9,17 @@ enum PathSegment {
 case class Path(segments: Vector[PathSegment]) {
   import PathSegment.*
 
-  def addLabel(label: Label): Path = copy(segments = segments :+ Field(label))
+  def addField(name: String): Path = copy(segments = segments :+ Field(name))
   def addIndex(index: Int): Path   = copy(segments = segments :+ Index(index))
   def addKey[K](key: K): Path      = copy(segments = segments :+ Key(key))
 
   def prettify(delimiter: String = "."): String = {
     val result = new StringBuilder
     segments.foreach {
-      case Field(label) =>
+      case Field(name) =>
         if (result.nonEmpty) result.append(delimiter)
-        result.append(label.label)
-      case Index(index) => result.append(s"[$index]")
+        result.append(name)
+      case Index(index)     => result.append(s"[$index]")
       case Key(key: String) =>
         val escaped = key.replace("\\", "\\\\").replace("\"", "\\\"")
         result.append(s"[\"$escaped\"]")
