@@ -5,7 +5,9 @@ import zio.*
 import zio.prelude.{PartialOrd, PartialOrdOps}
 
 def validateZIO[In, Out](value: In): Validator[In, Out] ?=> IO[Chunk[ValidationError], Out] =
-  valid.validate(value).mapError(Chunk.single).toZIOAssociative
+  ZIO.suspendSucceed {
+    valid.validate(value).mapError(Chunk.single).toZIOAssociative
+  }
 
 def validateZIOWithDescriptor[In, Err, Out](descriptor: ValidationFailureDescriptor[Err])(
     value: In,

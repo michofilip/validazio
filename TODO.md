@@ -11,8 +11,8 @@ Poniższe propozycje wynikają ze statycznego przeglądu `core`, testów i przyk
   - [x] `ValidationFailureDescriptor` formatuje komunikat. `ValidatorSpec` sprawdza osobno segmenty i tekst błędów z jednego wywołania, m.in. `listOfChildren[1].name` i `mapOfChildren["Ala"].name`.
 - [x] **2. Upewnić się, że `sbt test` uruchamia `ValidatorSpec`.**
   W `build.sbt` dodano `"dev.zio" %% "zio-test-sbt" % zioVersion % Test` ([integracja z sbt](https://zio.dev/reference/test/installation)). `sbt test` i `core/testOnly validazio.ValidatorSpec` uruchomiły specyfikację `ValidatorSpec`: 51 testów, 0 niepowodzeń, 0 pominiętych.
-- [ ] **3. Odroczyć walidację w `validateZIO`.**
-  W `includes.scala` wywołanie `valid.validate(value)` następuje już przy tworzeniu efektu. Objąć całą walidację i konwersję do efektu przez `ZIO.suspendSucceed`. Sprawdzić, że wyjątek z predykatu pojawia się dopiero przy wykonaniu efektu jako defekt, a nie jako błąd walidacji.
+- [x] **3. Odroczyć walidację w `validateZIO`.**
+  `includes.scala` obejmuje walidację i konwersję do efektu przez `ZIO.suspendSucceed`. Testy sprawdzają ponowne wykonanie walidacji oraz to, że wyjątek z predykatu pojawia się przy wykonaniu jako defekt, a `false` pozostaje błędem walidacji.
 - [ ] **4. Doprecyzować, kiedy `when` i `unless` sprawdzają warunek.**
   W `Validator.scala` metody przyjmują `=> Boolean`, ale `WhenValidator` zapamiętuje wynik przy budowie walidatora. Dla stałej konfiguracji z `Example05.scala` przyjmować wprost `Boolean`. Jeśli potrzebne są warunki zależne od rekordu, rozważyć osobny wariant z `In => Boolean` i sprawdzić go na dwóch różnych wejściach tego samego walidatora.
 

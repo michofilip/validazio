@@ -31,6 +31,44 @@ object ValidatorSpec extends ZIOSpecDefault {
 
   override def spec: Spec[TestEnvironment & Scope, Any] = {
     suite("validazio")(
+      suite("validateZIO evaluation")(
+        test("validates when each effect execution occurs") {
+          var evaluations = 0
+          given Validator[Int, Int] = condition[Int](_ => { evaluations += 1; true }, "condition")
+          val effect                 = validateZIO(42)
+
+          for {
+            before      <- ZIO.succeed(evaluations)
+            first       <- effect
+            afterFirst  <- ZIO.succeed(evaluations)
+            second      <- effect
+            afterSecond <- ZIO.succeed(evaluations)
+          } yield assertTrue(
+            before == 0,
+            first == 42,
+            afterFirst == 1,
+            second == 42,
+            afterSecond == 2,
+          )
+        },
+        test("reports predicate exceptions as defects when the effect runs") {
+          val expected = new IllegalStateException("predicate failed")
+          given Validator[Int, Int] = condition[Int](_ => throw expected, "condition")
+          val effect                 = validateZIO(42)
+
+          effect.exit.map { result =>
+            assertTrue(result.causeOption.exists(cause => cause.isDie && cause.defects.contains(expected)))
+          }
+        },
+        test("keeps a false predicate in the validation error channel") {
+          val description = "condition"
+          given Validator[Int, Int] = condition[Int](_ => false, description)
+
+          validateZIO(42).flip.map { errors =>
+            assertTrue(errors == Chunk(ValidationError(ValidationFailure.Condition(description), Path.empty)))
+          }
+        },
+      ),
       suite("validation paths")(
         test("distinguishes a missing child from a missing name") {
           given Validator[Option[Child], String] = requiredChild
