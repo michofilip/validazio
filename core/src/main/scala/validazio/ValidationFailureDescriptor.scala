@@ -1,64 +1,64 @@
 package validazio
 
 trait ValidationFailureDescriptor[T] {
-  def describe(validationFailure: ValidationFailure): T
+  def describe(validationFailure: ValidationFailure, path: Path): T
 }
 
 object ValidationFailureDescriptor {
 
   def defaultDescriptor: ValidationFailureDescriptor[String] = {
-    case ValidationFailure.Condition(description) =>
+    case (ValidationFailure.Condition(description), path) =>
       description
 
-    case ValidationFailure.Required(label) =>
-      s"${label.label} is required"
+    case (ValidationFailure.Required, path) =>
+      s"${path.prettify()} is required"
 
-    case ValidationFailure.IsTrue(label) =>
-      s"${label.label} must be true"
+    case (ValidationFailure.IsTrue, path) =>
+      s"${path.prettify()} must be true"
 
-    case ValidationFailure.IsFalse(label) =>
-      s"${label.label} must be false"
+    case (ValidationFailure.IsFalse, path) =>
+      s"${path.prettify()} must be false"
 
-    case ValidationFailure.Min(label, min, inclusive) =>
-      if (inclusive) s"${label.label} must be more then or equal to $min"
-      else s"${label.label} must be more then $min"
+    case (ValidationFailure.Min(min, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} must be more then or equal to $min"
+      else s"${path.prettify()} must be more then $min"
 
-    case ValidationFailure.Max(label, max, inclusive) =>
-      if (inclusive) s"${label.label} must be less then or equal to $max"
-      else s"${label.label} must be less then $max"
+    case (ValidationFailure.Max(max, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} must be less then or equal to $max"
+      else s"${path.prettify()} must be less then $max"
 
-    case ValidationFailure.MinSize(label, minSize, inclusive) =>
-      if (inclusive) s"${label.label} size must be more then or equal to $minSize"
-      else s"${label.label} size must be more then $minSize"
+    case (ValidationFailure.MinSize(minSize, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} size must be more then or equal to $minSize"
+      else s"${path.prettify()} size must be more then $minSize"
 
-    case ValidationFailure.MaxSize(label, maxSize, inclusive) =>
-      if (inclusive) s"${label.label} size must be less then or equal to $maxSize"
-      else s"${label.label} size must be less then $maxSize"
+    case (ValidationFailure.MaxSize(maxSize, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} size must be less then or equal to $maxSize"
+      else s"${path.prettify()} size must be less then $maxSize"
 
-    case ValidationFailure.MinSetSize(label, minSize, inclusive) =>
-      if (inclusive) s"${label.label} size must be more then or equal to $minSize"
-      else s"${label.label} size must be more then $minSize"
+    case (ValidationFailure.MinSetSize(minSize, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} size must be more then or equal to $minSize"
+      else s"${path.prettify()} size must be more then $minSize"
 
-    case ValidationFailure.MaxSetSize(label, maxSize, inclusive) =>
-      if (inclusive) s"${label.label} size must be less then or equal to $maxSize"
-      else s"${label.label} size must be less then $maxSize"
+    case (ValidationFailure.MaxSetSize(maxSize, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} size must be less then or equal to $maxSize"
+      else s"${path.prettify()} size must be less then $maxSize"
 
-    case ValidationFailure.NotEmpty(label) =>
-      s"${label.label} must not be empty"
+    case (ValidationFailure.NotEmpty, path) =>
+      s"${path.prettify()} must not be empty"
 
-    case ValidationFailure.NotBlank(label) =>
-      s"${label.label} must not be blank"
+    case (ValidationFailure.NotBlank, path) =>
+      s"${path.prettify()} must not be blank"
 
-    case ValidationFailure.MinLength(label, minLength, inclusive) =>
-      if (inclusive) s"${label.label} length must be longer then or equal to $minLength"
-      else s"${label.label} length must be longer then $minLength"
+    case (ValidationFailure.MinLength(minLength, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} length must be longer then or equal to $minLength"
+      else s"${path.prettify()} length must be longer then $minLength"
 
-    case ValidationFailure.MaxLength(label, maxLength, inclusive) =>
-      if (inclusive) s"${label.label} length must be shorter then or equal to $maxLength"
-      else s"${label.label} length must be shorter then $maxLength"
+    case (ValidationFailure.MaxLength(maxLength, inclusive), path) =>
+      if (inclusive) s"${path.prettify()} length must be shorter then or equal to $maxLength"
+      else s"${path.prettify()} length must be shorter then $maxLength"
 
-    case ValidationFailure.RegExr(label, regex, description) =>
-      s"${label.label} $description"
+    case (ValidationFailure.RegExr(regex, description), path) =>
+      s"${path.prettify()} $description"
   }
 
 }

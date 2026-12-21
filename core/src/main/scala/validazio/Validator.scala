@@ -5,7 +5,7 @@ import zio.*
 import zio.prelude.*
 
 sealed trait Validator[In, Out] {
-  def validate(value: In): Validation[ValidationFailure, Out]
+  def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out]
 
   final def map[Out2](f: Out => Out2): Validator[In, Out2] =
     MapValidator(this, f)
@@ -59,45 +59,48 @@ sealed trait Validator[In, Out] {
 
   final def unless(predicate: => Boolean): Validator[In, Option[Out]] =
     when(!predicate)
+
+  final def label(label: Label): Validator[In, Out] =
+    LabelValidator(this, label)
 }
 
 object Validator {
 
   private[validazio] case class IdValidator[T]() extends Validator[T, T] {
-    override def validate(value: T): Validation[ValidationFailure, T] =
+    override def validate(value: T, path: Path): Validation[(ValidationFailure, Path), T] =
       Validation.succeed(value)
   }
 
-  private[validazio] case class RequiredValidator[T](label: Label) extends Validator[Option[T], T] {
-    override def validate(value: Option[T]): Validation[ValidationFailure, T] =
-      Validation.fromOptionWith(ValidationFailure.Required(label))(value)
+  private[validazio] case class RequiredValidator[T]() extends Validator[Option[T], T] {
+    override def validate(value: Option[T], path: Path): Validation[(ValidationFailure, Path), T] =
+      Validation.fromOptionWith((ValidationFailure.Required, path))(value)
   }
 
   private[validazio] case class ConditionValidator[T](predicate: T => Boolean, validationFailure: ValidationFailure)
       extends Validator[T, T] {
-    override def validate(value: T): Validation[ValidationFailure, T] = {
-      Validation.fromPredicateWith(validationFailure)(value)(predicate)
+    override def validate(value: T, path: Path): Validation[(ValidationFailure, Path), T] = {
+      Validation.fromPredicateWith((validationFailure, path))(value)(predicate)
     }
   }
 
   private[validazio] case class AllValidator[In, Out, F[+_]: ForEach](private val validators: F[Validator[In, Out]])
       extends Validator[In, F[Out]] {
-    override def validate(value: In): Validation[ValidationFailure, F[Out]] =
-      Validation.validateAll(validators.map(_.validate(value)))
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), F[Out]] =
+      Validation.validateAll(validators.map(_.validate(value, path)))
   }
 
   private[validazio] case class ForEachValidator[In, Out, F[+_]: ForEach](private val validator: Validator[In, Out])
       extends Validator[F[In], F[Out]] {
-    override def validate(value: F[In]): Validation[ValidationFailure, F[Out]] =
-      Validation.validateAll(value.map(validator.validate))
+    override def validate(value: F[In], path: Path): Validation[(ValidationFailure, Path), F[Out]] =
+      Validation.validateAll(value.map(validator.validate(_, path)))
   }
 
   private[validazio] case class TapValidator[In, Out, Out2](
       private val validator1: Validator[In, Out],
       private val validator2: Validator[Out, Out2],
   ) extends Validator[In, Out] {
-    override def validate(value: In): Validation[ValidationFailure, Out] = {
-      validator1.validate(value).tap(validator2.validate)
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out] = {
+      validator1.validate(value, path).tap(validator2.validate(_, path))
     }
   }
 
@@ -105,24 +108,24 @@ object Validator {
       private val validator: Validator[In, Out],
       private val f: Out => Out2,
   ) extends Validator[In, Out2] {
-    override def validate(value: In): Validation[ValidationFailure, Out2] =
-      validator.validate(value).map(f)
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out2] =
+      validator.validate(value, path).map(f)
   }
 
   private[validazio] case class ContraMapValidator[In, In2, Out](
       private val validator: Validator[In2, Out],
       private val f: In => In2,
   ) extends Validator[In, Out] {
-    override def validate(value: In): Validation[ValidationFailure, Out] =
-      validator.validate(f(value))
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out] =
+      validator.validate(f(value), path)
   }
 
   private[validazio] case class FlatMapValidator[In, Out, Out2](
       private val validator1: Validator[In, Out],
       private val validator2: Validator[Out, Out2],
   ) extends Validator[In, Out2] {
-    override def validate(value: In): Validation[ValidationFailure, Out2] = {
-      validator1.validate(value).flatMap(validator2.validate)
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out2] = {
+      validator1.validate(value, path).flatMap(validator2.validate(_, path))
     }
   }
 
@@ -131,8 +134,8 @@ object Validator {
       private val validator2: Validator[In, Out2],
       private val f: (Out1, Out2) => Out,
   ) extends Validator[In, Out] {
-    override def validate(value: In): Validation[ValidationFailure, Out] = {
-      validator1.validate(value).zipWithPar(validator2.validate(value))(f)
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out] = {
+      validator1.validate(value, path).zipWithPar(validator2.validate(value, path))(f)
     }
   }
 
@@ -140,8 +143,16 @@ object Validator {
       private val validator: Validator[In, Out],
       private val predicate: Boolean,
   ) extends Validator[In, Option[Out]] {
-    override def validate(value: In): Validation[ValidationFailure, Option[Out]] =
-      if (predicate) validator.validate(value).map(Some.apply) else Validation.succeed(None)
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Option[Out]] =
+      if (predicate) validator.validate(value, path).map(Some.apply) else Validation.succeed(None)
+  }
+
+  private[validazio] case class LabelValidator[In, Out](
+      private val validator: Validator[In, Out],
+      private val label: Label,
+  ) extends Validator[In, Out] {
+    override def validate(value: In, path: Path): Validation[(ValidationFailure, Path), Out] =
+      validator.validate(value, path.addLabel(label))
   }
 
 }
