@@ -5,9 +5,13 @@ import zio.*
 import zio.prelude.Validation
 
 object Example07 extends ZIOAppDefault {
+  private final case class InvalidInteger(value: String) extends ValidationFailure.Custom {
+    override def description: String = s"Expected an integer, got '$value'"
+  }
+
   given Validator[String, Int] =
     Validator.fromFunction { value =>
-      Validation.fromOptionWith(ValidationFailure.Custom("Expected an integer"))(value.toIntOption)
+      Validation.fromOptionWith(InvalidInteger(value))(value.toIntOption)
     }
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] = {

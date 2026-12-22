@@ -11,9 +11,6 @@ object ValidationFailureDescriptor {
     val name = if (error.path.segments.isEmpty) "value" else path
 
     error.failure match {
-      case ValidationFailure.Custom(description) =>
-        if (error.path.segments.isEmpty) description else s"$path: $description"
-
       case ValidationFailure.Required =>
         s"$name is required"
 
@@ -63,6 +60,9 @@ object ValidationFailureDescriptor {
 
       case ValidationFailure.RegExr(_, description) =>
         s"$name $description"
+
+      case custom: ValidationFailure.Custom =>
+        if (error.path.segments.isEmpty) custom.description else s"$path: ${custom.description}"
     }
   }
 

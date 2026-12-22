@@ -3,6 +3,7 @@ package validazio
 import validazio.PathSegment.*
 import validazio.Validator
 import zio.*
+import zio.prelude.Validation
 import zio.test.*
 
 object ValidatorSpec extends ZIOSpecDefault {
@@ -66,6 +67,25 @@ object ValidatorSpec extends ZIOSpecDefault {
 
           validateZIO(42).flip.map { errors =>
             assertTrue(errors == Chunk(ValidationError(ValidationFailure.Custom(description), Path.empty)))
+          }
+        },
+      ),
+      suite("custom validation failures")(
+        test("preserves a typed failure, its path, and its description") {
+          final case class InvalidInteger(value: String) extends ValidationFailure.Custom {
+            override def description: String = s"Expected an integer, got '$value'"
+          }
+
+          given Validator[String, Int] = Validator.fromFunction[String, Int] { value =>
+            Validation.fromOptionWith(InvalidInteger(value))(value.toIntOption)
+          }.label("age")
+
+          validateZIO("abc").flip.map { errors =>
+            assertTrue(
+              errors == Chunk(ValidationError(InvalidInteger("abc"), Path(Vector(Field("age"))))),
+              ValidationFailureDescriptor.defaultDescriptor.describe(errors.head) ==
+                "age: Expected an integer, got 'abc'",
+            )
           }
         },
       ),
