@@ -18,17 +18,19 @@ object Example02 extends ZIOAppDefault {
   )
 
   given Validator[Foo, FooValid] = {
-    val field1Validator: Validator[Foo, String] = labeled("field1") {
-      required << minLength(3)
-    }.contraMap[Foo](_.field1)
+    val foo = Validator.forType[Foo]
 
-    val field2Validator: Validator[Foo, String] = id[Foo].map(_.field2) >> labeled("field2") {
+    val field1Validator = foo.field("field1", _.field1) {
       required << minLength(3)
     }
 
-    val field3Validator: Validator[Foo, Option[String]] = labeled("field3") {
+    val field2Validator = foo.field("field2", _.field2) {
+      required << minLength(3)
+    }
+
+    val field3Validator = foo.field("field3", _.field3) {
       id << minLength(3).optional
-    }.contraMap[Foo](_.field3)
+    }
 
     (
       field1Validator

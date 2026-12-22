@@ -14,9 +14,11 @@ object Example03 extends ZIOAppDefault {
   )
 
   given Validator[Child, ChildValid] = {
-    val nameValidator: Validator[Child, String] = labeled("name") {
+    val child = Validator.forType[Child]
+
+    val nameValidator = child.field("name", _.name) {
       required
-    }.contraMap[Child](_.name)
+    }
 
     nameValidator.map(ChildValid.apply)
   }
@@ -38,25 +40,27 @@ object Example03 extends ZIOAppDefault {
   )
 
   given Validator[Parent, ParentValid] = {
-    val requiredChildValidator: Validator[Parent, ChildValid] = labeled("requiredChild") {
+    val parent = Validator.forType[Parent]
+
+    val requiredChildValidator = parent.field("requiredChild", _.requiredChild) {
       required >> valid[Child, ChildValid]
-    }.contraMap[Parent](_.requiredChild)
+    }
 
-    val optionalChildValidator: Validator[Parent, Option[ChildValid]] = labeled("optionalChild") {
+    val optionalChildValidator = parent.field("optionalChild", _.optionalChild) {
       valid[Child, ChildValid].optional
-    }.contraMap[Parent](_.optionalChild)
+    }
 
-    val listOfChildrenValidator: Validator[Parent, List[ChildValid]] = labeled("listOfChildren") {
+    val listOfChildrenValidator = parent.field("listOfChildren", _.listOfChildren) {
       valid[Child, ChildValid].list.optional.map(_.getOrElse(List.empty))
-    }.contraMap[Parent](_.listOfChildren)
+    }
 
-    val setOfChildrenValidator: Validator[Parent, Set[ChildValid]] = labeled("setOfChildren") {
+    val setOfChildrenValidator = parent.field("setOfChildren", _.setOfChildren) {
       valid[Child, ChildValid].set.optional.map(_.getOrElse(Set.empty))
-    }.contraMap[Parent](_.setOfChildren)
+    }
 
-    val mapOfChildrenValidator: Validator[Parent, Map[String, ChildValid]] = labeled("mapOfChildren") {
+    val mapOfChildrenValidator = parent.field("mapOfChildren", _.mapOfChildren) {
       valid[Child, ChildValid].keyValuePairs[String].optional.map(_.getOrElse(Map.empty))
-    }.contraMap[Parent](_.mapOfChildren)
+    }
 
     (
       requiredChildValidator

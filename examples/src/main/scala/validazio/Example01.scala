@@ -13,15 +13,17 @@ object Example01 extends ZIOAppDefault {
   )
 
   given Validator[User, User] = {
-    val usernameValidator: Validator[User, Unit] = labeled("username") {
+    val user = Validator.forType[User]
+
+    val usernameValidator = user.field("username", _.username) {
       allDiscard(
         notBlank,
         minLength(3),
         maxLength(20, inclusive = false),
       )
-    }.contraMap(_.username)
+    }
 
-    val passwordValidator: Validator[User, Unit] = labeled("password") {
+    val passwordValidator = user.field("password", _.password) {
       allDiscard(
         minLength(8),
         regExr("[a-z]", "must contain a lowercase character"),
@@ -30,18 +32,18 @@ object Example01 extends ZIOAppDefault {
         regExr("[@#$%&_]", "must contain a special character"),
         regExr("^\\S*$", "must not contain a whitespace character"),
       )
-    }.contraMap(_.password)
+    }
 
-    val ageValidator: Validator[User, Unit] = labeled("age") {
+    val ageValidator = user.field("age", _.age) {
       allDiscard(
         min(18),
         max(100, inclusive = false),
       )
-    }.contraMap(_.age)
+    }
 
-    val acceptedValidator: Validator[User, Unit] = labeled("accepted") {
+    val acceptedValidator = user.field("accepted", _.accepted) {
       isTrue.unit
-    }.contraMap(_.accepted)
+    }
 
     id << allDiscard(
       usernameValidator,

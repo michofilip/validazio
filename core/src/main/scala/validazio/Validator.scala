@@ -53,17 +53,19 @@ sealed trait Validator[In, Out] {
   )(using zippable: Zippable[Out, Out2]): Validator[In, zippable.Out] =
     zip(validator)
 
-  final def when(predicate: => Boolean): Validator[In, Option[Out]] =
+  final def when(predicate: In => Boolean): Validator[In, Option[Out]] =
     WhenValidator(this, predicate)
 
-  final def unless(predicate: => Boolean): Validator[In, Option[Out]] =
-    when(!predicate)
+  final def unless(predicate: In => Boolean): Validator[In, Option[Out]] =
+    when((v: In) => !predicate(v))
 
   final def label(name: String): Validator[In, Out] =
     LabelValidator(this, name)
 }
 
 object Validator {
+
+  def forType[In]: FieldBuilder[In] = new FieldBuilder[In]
 
   private[validazio] case class IdValidator[T]() extends Validator[T, T] {
     override def validate(value: T, path: Path): Validation[ValidationError, T] =
@@ -158,10 +160,10 @@ object Validator {
 
   private[validazio] case class WhenValidator[In, Out](
       private val validator: Validator[In, Out],
-      private val predicate: Boolean,
+      private val predicate: In => Boolean,
   ) extends Validator[In, Option[Out]] {
     override def validate(value: In, path: Path): Validation[ValidationError, Option[Out]] =
-      if (predicate) validator.validate(value, path).map(Some.apply) else Validation.succeed(None)
+      if (predicate(value)) validator.validate(value, path).map(Some.apply) else Validation.succeed(None)
   }
 
   private[validazio] case class LabelValidator[In, Out](

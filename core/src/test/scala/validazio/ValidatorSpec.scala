@@ -33,9 +33,9 @@ object ValidatorSpec extends ZIOSpecDefault {
     suite("validazio")(
       suite("validateZIO evaluation")(
         test("validates when each effect execution occurs") {
-          var evaluations = 0
+          var evaluations           = 0
           given Validator[Int, Int] = condition[Int](_ => { evaluations += 1; true }, "condition")
-          val effect                 = validateZIO(42)
+          val effect                = validateZIO(42)
 
           for {
             before      <- ZIO.succeed(evaluations)
@@ -52,16 +52,16 @@ object ValidatorSpec extends ZIOSpecDefault {
           )
         },
         test("reports predicate exceptions as defects when the effect runs") {
-          val expected = new IllegalStateException("predicate failed")
+          val expected              = new IllegalStateException("predicate failed")
           given Validator[Int, Int] = condition[Int](_ => throw expected, "condition")
-          val effect                 = validateZIO(42)
+          val effect                = validateZIO(42)
 
           effect.exit.map { result =>
             assertTrue(result.causeOption.exists(cause => cause.isDie && cause.defects.contains(expected)))
           }
         },
         test("keeps a false predicate in the validation error channel") {
-          val description = "condition"
+          val description           = "condition"
           given Validator[Int, Int] = condition[Int](_ => false, description)
 
           validateZIO(42).flip.map { errors =>
@@ -166,6 +166,75 @@ object ValidatorSpec extends ZIOSpecDefault {
           for {
             errors <- validateZIOWithDefaultDescriptor(0).flip
           } yield assertTrue(errors == Chunk("age: must be positive"))
+        },
+      ),
+      suite("conditional validation")(
+        test("supports constant predicates in when and unless") {
+          val enabled          = required[String].when(_ => true)
+          val disabled         = required[String].when(_ => false)
+          val skippedByUnless  = required[String].unless(_ => true)
+          val requiredByUnless = required[String].unless(_ => false)
+
+          val enabledResult = {
+            given Validator[Option[String], Option[String]] = enabled
+            validateZIO[Option[String], Option[String]](None).exit
+          }
+          val disabledResult = {
+            given Validator[Option[String], Option[String]] = disabled
+            validateZIO[Option[String], Option[String]](None).exit
+          }
+          val skippedResult = {
+            given Validator[Option[String], Option[String]] = skippedByUnless
+            validateZIO[Option[String], Option[String]](None).exit
+          }
+          val requiredResult = {
+            given Validator[Option[String], Option[String]] = requiredByUnless
+            validateZIO[Option[String], Option[String]](None).exit
+          }
+
+          for {
+            enabledExit  <- enabledResult
+            disabledExit <- disabledResult
+            skippedExit  <- skippedResult
+            requiredExit <- requiredResult
+          } yield assertTrue(
+            enabledExit == Exit.fail(Chunk(missing())),
+            disabledExit == Exit.succeed(None),
+            skippedExit == Exit.succeed(None),
+            requiredExit == Exit.fail(Chunk(missing())),
+          )
+        },
+        test("evaluates an input-dependent predicate for each input") {
+          given Validator[Int, Option[Int]] = id[Int].when(_ > 0)
+
+          for {
+            included <- validateZIO(42)
+            skipped  <- validateZIO(-1)
+          } yield assertTrue(included == Some(42), skipped.isEmpty)
+        },
+        test("inverts an input-dependent unless predicate once per input") {
+          var evaluations                   = 0
+          given Validator[Int, Option[Int]] = id[Int].unless(value => { evaluations += 1; value > 0 })
+
+          for {
+            skipped       <- validateZIO(42)
+            afterSkipped  <- ZIO.succeed(evaluations)
+            included      <- validateZIO(-1)
+            afterIncluded <- ZIO.succeed(evaluations)
+          } yield assertTrue(
+            skipped.isEmpty,
+            afterSkipped == 1,
+            included == Some(-1),
+            afterIncluded == 2,
+          )
+        },
+        test("preserves the path when an enabled conditional validator fails") {
+          given Validator[Option[String], Option[String]] =
+            labeled("name")(required[String].when(_ => true))
+
+          for {
+            errors <- validateZIO[Option[String], Option[String]](None).flip
+          } yield assertTrue(errors == Chunk(missing(Field("name"))))
         },
       ),
       suite("provides function")(

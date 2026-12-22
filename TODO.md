@@ -13,8 +13,8 @@ Poniższe propozycje wynikają ze statycznego przeglądu `core`, testów i przyk
   W `build.sbt` dodano `"dev.zio" %% "zio-test-sbt" % zioVersion % Test` ([integracja z sbt](https://zio.dev/reference/test/installation)). `sbt test` i `core/testOnly validazio.ValidatorSpec` uruchomiły specyfikację `ValidatorSpec`: 51 testów, 0 niepowodzeń, 0 pominiętych.
 - [x] **3. Odroczyć walidację w `validateZIO`.**
   `includes.scala` obejmuje walidację i konwersję do efektu przez `ZIO.suspendSucceed`. Testy sprawdzają ponowne wykonanie walidacji oraz to, że wyjątek z predykatu pojawia się przy wykonaniu jako defekt, a `false` pozostaje błędem walidacji.
-- [ ] **4. Doprecyzować, kiedy `when` i `unless` sprawdzają warunek.**
-  W `Validator.scala` metody przyjmują `=> Boolean`, ale `WhenValidator` zapamiętuje wynik przy budowie walidatora. Dla stałej konfiguracji z `Example05.scala` przyjmować wprost `Boolean`. Jeśli potrzebne są warunki zależne od rekordu, rozważyć osobny wariant z `In => Boolean` i sprawdzić go na dwóch różnych wejściach tego samego walidatora.
+- [x] **4. Doprecyzować, kiedy `when` i `unless` sprawdzają warunek.**
+  Warianty przyjmujące `Boolean` ustalają warunek przy budowie walidatora, a warianty z `In => Boolean` sprawdzają go dla każdego wejścia. `Example05.scala` przekazuje stałe porównania środowiska bez jawnego typu `In`; `ValidatorSpec` sprawdza oba warianty, pominięcie reguły i propagację ścieżki błędu.
 
 ## API i testy składania reguł
 

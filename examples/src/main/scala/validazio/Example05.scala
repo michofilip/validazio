@@ -10,20 +10,28 @@ object Example05 extends ZIOAppDefault {
   case class Foo(
       field1: Option[String] = None,
       field2: Option[String] = None,
+      field3: Option[String] = None,
   )
 
   private def fooValidator(environment: String): Validator[Foo, Foo] = {
-    val field1Validator: Validator[Foo, Option[String]] = labeled("field1") {
-      required.when(environment == "TEST")
-    }.contraMap[Foo](_.field1)
+    val foo = Validator.forType[Foo]
 
-    val field2Validator: Validator[Foo, Option[String]] = labeled("field2") {
-      required.unless(environment == "PROD")
-    }.contraMap[Foo](_.field2)
+    val field1Validator = foo.field("field1", _.field1) {
+      required.when(_ => environment == "TEST")
+    }
+
+    val field2Validator = foo.field("field2", _.field2) {
+      required.unless(_ => environment == "PROD")
+    }
+
+    val field3Validator = foo.field("field3", _.field3) {
+      required >> minLength(5).unless(_ == "TEST")
+    }
 
     id << allDiscard(
       field1Validator,
       field2Validator,
+      field3Validator,
     )
   }
 
@@ -33,11 +41,13 @@ object Example05 extends ZIOAppDefault {
     val foo = Foo(
       field1 = Some("foo"),
       field2 = Some("foo"),
+      field3 = Some("TEST"),
     )
 
     val fooIncorrect = Foo(
       field1 = None,
       field2 = None,
+      field3 = Some("foo"),
     )
 
     for {
