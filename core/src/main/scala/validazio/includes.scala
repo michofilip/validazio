@@ -29,85 +29,82 @@ def required[T]: Validator[Option[T], T] =
   RequiredValidator()
 
 def condition[T](predicate: T => Boolean, description: String): Validator[T, T] =
-  ConditionValidator(
-    predicate = predicate,
-    validationFailure = ValidationFailure.Condition(description),
-  )
+  fromPredicate(predicate, ValidationFailure.Custom(description))
 
 def isTrue: Validator[Boolean, Boolean] =
-  ConditionValidator(
+  fromPredicate(
     predicate = identity,
     validationFailure = ValidationFailure.IsTrue,
   )
 
 def isFalse: Validator[Boolean, Boolean] =
-  ConditionValidator(
+  fromPredicate(
     predicate = !_,
     validationFailure = ValidationFailure.IsFalse,
   )
 
 def min[T: PartialOrd](min: T, inclusive: Boolean = true): Validator[T, T] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value >= min else value > min,
     validationFailure = ValidationFailure.Min(min, inclusive),
   )
 
 def max[T: PartialOrd](max: T, inclusive: Boolean = true): Validator[T, T] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value <= max else value < max,
     validationFailure = ValidationFailure.Max(max, inclusive),
   )
 
 def minSize[T <: Seq[?]](minSize: Int, inclusive: Boolean = true): Validator[T, T] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value.size >= minSize else value.size > minSize,
     validationFailure = ValidationFailure.MinSize(minSize, inclusive),
   )
 
 def maxSize[T <: Seq[?]](maxSize: Int, inclusive: Boolean = true): Validator[T, T] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value.size <= maxSize else value.size < maxSize,
     validationFailure = ValidationFailure.MaxSize(maxSize, inclusive),
   )
 
 def minSetSize[T <: Set[?]](minSize: Int, inclusive: Boolean = true): Validator[T, T] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value.size >= minSize else value.size > minSize,
     validationFailure = ValidationFailure.MinSetSize(minSize, inclusive),
   )
 
 def maxSetSize[T <: Set[?]](maxSize: Int, inclusive: Boolean = true): Validator[T, T] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value.size <= maxSize else value.size < maxSize,
     validationFailure = ValidationFailure.MaxSetSize(maxSize, inclusive),
   )
 
 def notEmpty: Validator[String, String] =
-  ConditionValidator(
+  fromPredicate(
     predicate = _.nonEmpty,
     validationFailure = ValidationFailure.NotEmpty,
   )
 
 def notBlank: Validator[String, String] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => !value.isBlank,
     validationFailure = ValidationFailure.NotBlank,
   )
 
 def minLength(minLength: Int, inclusive: Boolean = true): Validator[String, String] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value.length >= minLength else value.length > minLength,
     validationFailure = ValidationFailure.MinLength(minLength, inclusive),
   )
 
 def maxLength[T: PartialOrd](maxLength: Int, inclusive: Boolean = true): Validator[String, String] =
-  ConditionValidator(
+  fromPredicate(
     predicate = value => if (inclusive) value.length <= maxLength else value.length < maxLength,
     validationFailure = ValidationFailure.MaxLength(maxLength, inclusive),
   )
 
 def regExr(regex: String, description: String): Validator[String, String] =
-  ConditionValidator(
+  fromPredicate(
     predicate = regex.r.findFirstMatchIn(_).isDefined,
     validationFailure = ValidationFailure.RegExr(regex, description),
   )

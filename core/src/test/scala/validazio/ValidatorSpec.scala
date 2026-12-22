@@ -65,7 +65,7 @@ object ValidatorSpec extends ZIOSpecDefault {
           given Validator[Int, Int] = condition[Int](_ => false, description)
 
           validateZIO(42).flip.map { errors =>
-            assertTrue(errors == Chunk(ValidationError(ValidationFailure.Condition(description), Path.empty)))
+            assertTrue(errors == Chunk(ValidationError(ValidationFailure.Custom(description), Path.empty)))
           }
         },
       ),

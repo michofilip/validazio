@@ -70,6 +70,19 @@ object Validator {
 
   def forType[In]: FieldBuilder[In] = new FieldBuilder[In]
 
+  def fromFunction[In, Out](f: In => Validation[ValidationFailure, Out]): Validator[In, Out] =
+    FunctionValidator(f)
+
+  def fromPredicate[T](predicate: T => Boolean, validationFailure: ValidationFailure): Validator[T, T] =
+    fromFunction(Validation.fromPredicateWith(validationFailure)(_)(predicate))
+
+  private[validazio] case class FunctionValidator[In, Out](
+      private val f: In => Validation[ValidationFailure, Out],
+  ) extends Validator[In, Out] {
+    override def validate(value: In, path: Path): Validation[ValidationError, Out] =
+      f(value).mapError(ValidationError(_, path))
+  }
+
   private[validazio] case class IdValidator[T]() extends Validator[T, T] {
     override def validate(value: T, path: Path): Validation[ValidationError, T] =
       Validation.succeed(value)
@@ -78,13 +91,6 @@ object Validator {
   private[validazio] case class RequiredValidator[T]() extends Validator[Option[T], T] {
     override def validate(value: Option[T], path: Path): Validation[ValidationError, T] =
       Validation.fromOptionWith(ValidationError(ValidationFailure.Required, path))(value)
-  }
-
-  private[validazio] case class ConditionValidator[T](predicate: T => Boolean, validationFailure: ValidationFailure)
-      extends Validator[T, T] {
-    override def validate(value: T, path: Path): Validation[ValidationError, T] = {
-      Validation.fromPredicateWith(ValidationError(validationFailure, path))(value)(predicate)
-    }
   }
 
   private[validazio] case class AllValidator[In, Out, F[+_]: ForEach](private val validators: F[Validator[In, Out]])

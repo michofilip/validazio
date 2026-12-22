@@ -11,7 +11,7 @@ object ValidationFailureDescriptor {
     val name = if (error.path.segments.isEmpty) "value" else path
 
     error.failure match {
-      case ValidationFailure.Condition(description) =>
+      case ValidationFailure.Custom(description) =>
         if (error.path.segments.isEmpty) description else s"$path: $description"
 
       case ValidationFailure.Required =>

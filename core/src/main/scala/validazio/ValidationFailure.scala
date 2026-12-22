@@ -3,7 +3,7 @@ package validazio
 import zio.prelude.PartialOrd
 
 enum ValidationFailure {
-  case Condition(description: String)
+  case Custom(description: String)
   case Required
   case IsTrue
   case IsFalse
