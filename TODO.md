@@ -18,12 +18,13 @@ Poniższe propozycje wynikają ze statycznego przeglądu `core`, testów i przyk
 
 ## API i testy składania reguł
 
-- [ ] **5. Zmienić nazwę `flatMap` na `andThen` w `Validator.scala`.** Metoda przyjmuje gotowy `Validator[Out, Out2]`, a nie funkcję wybierającą walidator na podstawie wyniku. Zachować operatory `++`, `>>` i `<<`.
+- [x] **5. Zmienić nazwę `flatMap` na `andThen` w `Validator.scala`.** Metoda przyjmuje gotowy `Validator[Out, Out2]`, a nie funkcję wybierającą walidator na podstawie wyniku. Zachować operatory `++`, `>>` i `<<`.
 - [ ] **6. Dodać `Validator.fromFunction`** przyjmujący `In => Validation[ValidationFailure, Out]`. Pokazać na przykładzie `Validator[String, Int]`, że `toIntOption` wystarczy wywołać raz, a niepoprawne wejście daje błąd walidacji bez rzucania wyjątku.
 - [ ] **7. Uzupełnić `ValidatorSpec.scala` o testy operatorów.** Porównywać bezpośrednio wartości `ValidationFailure`, a treść komunikatów sprawdzać osobno.
   - [ ] `++` zwraca oba błędy, gdy obie reguły zawodzą.
   - [ ] `>>` nie uruchamia drugiej reguły po porażce pierwszej.
   - [ ] `<<` propaguje błąd prawej strony, a przy sukcesie zachowuje wynik lewej.
+  - [ ] `flatMap` wybiera kolejny walidator na podstawie wyniku `required`: `minLength(5)` dla tekstu zaczynającego się od `#`, a `minLength(3)` dla pozostałych tekstów (jak w `Example06.scala`). Dla `None` zwraca błąd `Required` bez wywołania funkcji wyboru.
 
 ## Drobne poprawki
 

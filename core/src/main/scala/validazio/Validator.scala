@@ -16,11 +16,14 @@ sealed trait Validator[In, Out] {
   final def contraMap[In0](f: In0 => In): Validator[In0, Out] =
     ContraMapValidator(this, f)
 
-  final def flatMap[Out2](validator: Validator[Out, Out2]): Validator[In, Out2] =
-    FlatMapValidator(this, validator)
+  final def flatMap[Out2](f: Out => Validator[Out, Out2]): Validator[In, Out2] =
+    FlatMapValidator(this, f)
+
+  final def andThen[Out2](validator: Validator[Out, Out2]): Validator[In, Out2] =
+    flatMap(_ => validator)
 
   final def >>[Out2](validator: Validator[Out, Out2]): Validator[In, Out2] =
-    flatMap(validator)
+    andThen(validator)
 
   final def tap[Out2](validator: Validator[Out, Out2]): Validator[In, Out] =
     TapValidator(this, validator)
@@ -141,10 +144,10 @@ object Validator {
 
   private[validazio] case class FlatMapValidator[In, Out, Out2](
       private val validator1: Validator[In, Out],
-      private val validator2: Validator[Out, Out2],
+      private val validator2: Out => Validator[Out, Out2],
   ) extends Validator[In, Out2] {
     override def validate(value: In, path: Path): Validation[ValidationError, Out2] = {
-      validator1.validate(value, path).flatMap(validator2.validate(_, path))
+      validator1.validate(value, path).flatMap(out => validator2(out).validate(out, path))
     }
   }
 
