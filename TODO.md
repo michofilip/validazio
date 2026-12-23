@@ -21,11 +21,11 @@ Poniższe propozycje wynikają ze statycznego przeglądu `core`, testów i przyk
 - [x] **5. Zmienić nazwę `flatMap` na `andThen` w `Validator.scala`.** Metoda przyjmuje gotowy `Validator[Out, Out2]`, a nie funkcję wybierającą walidator na podstawie wyniku. Zachować operatory `++`, `>>` i `<<`.
 - [x] **6. Dodać `Validator.fromFunction`** przyjmujący `In => Validation[ValidationFailure, Out]`.
   W `Example07.scala` walidator `Validator[String, Int]` wywołuje `toIntOption` raz na każde wejście. Dla niepoprawnego tekstu zwraca błąd walidacji `InvalidInteger` zamiast rzucać wyjątek.
-- [ ] **7. Uzupełnić `ValidatorSpec.scala` o testy operatorów.** Porównywać bezpośrednio wartości `ValidationFailure`, a treść komunikatów sprawdzać osobno.
-  - [ ] `++` zwraca oba błędy, gdy obie reguły zawodzą.
-  - [ ] `>>` nie uruchamia drugiej reguły po porażce pierwszej.
-  - [ ] `<<` propaguje błąd prawej strony, a przy sukcesie zachowuje wynik lewej.
-  - [ ] `flatMap` wybiera kolejny walidator na podstawie wyniku `required`: `minLength(5)` dla tekstu zaczynającego się od `#`, a `minLength(3)` dla pozostałych tekstów (jak w `Example06.scala`). Dla `None` zwraca błąd `Required` bez wywołania funkcji wyboru.
+- [x] **7. Uzupełnić `ValidatorSpec.scala` o testy operatorów.** Porównywać bezpośrednio wartości `ValidationFailure`, a treść komunikatów sprawdzać osobno.
+  - [x] `++` zwraca oba błędy, gdy obie reguły zawodzą.
+  - [x] `>>` nie uruchamia drugiej reguły po porażce pierwszej.
+  - [x] `<<` propaguje błąd prawej strony, a przy sukcesie zachowuje wynik lewej.
+  - [x] `flatMap` wybiera kolejny walidator na podstawie wyniku `required`: `minLength(5)` dla tekstu zaczynającego się od `#`, a `minLength(3)` dla pozostałych tekstów (jak w `Example06.scala`). Dla `None` zwraca błąd `Required` bez wywołania funkcji wyboru.
 
 ## Drobne poprawki
 

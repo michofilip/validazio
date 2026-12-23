@@ -1,0 +1,96 @@
+package validazio
+
+import validazio.PathSegment.*
+import zio.*
+import zio.test.*
+
+object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
+  private def error(failure: ValidationFailure, segments: PathSegment*): ValidationError =
+    ValidationError(failure, Path(segments.toVector))
+
+  override def spec: Spec[TestEnvironment & Scope, Any] =
+    suite("validation failure descriptor")(
+      suite("default descriptor")(
+        test("formats rule failures") {
+          val cases = List(
+            error(ValidationFailure.Required) -> "value is required",
+            error(ValidationFailure.IsTrue) -> "value must be true",
+            error(ValidationFailure.IsFalse) -> "value must be false",
+            error(ValidationFailure.Min(2, inclusive = true)) -> "value must be more then or equal to 2",
+            error(ValidationFailure.Min(2, inclusive = false)) -> "value must be more then 2",
+            error(ValidationFailure.Max(2, inclusive = true)) -> "value must be less then or equal to 2",
+            error(ValidationFailure.Max(2, inclusive = false)) -> "value must be less then 2",
+            error(ValidationFailure.MinSize(2, inclusive = true)) -> "value size must be more then or equal to 2",
+            error(ValidationFailure.MinSize(2, inclusive = false)) -> "value size must be more then 2",
+            error(ValidationFailure.MaxSize(2, inclusive = true)) -> "value size must be less then or equal to 2",
+            error(ValidationFailure.MaxSize(2, inclusive = false)) -> "value size must be less then 2",
+            error(ValidationFailure.MinSetSize(2, inclusive = true)) -> "value size must be more then or equal to 2",
+            error(ValidationFailure.MinSetSize(2, inclusive = false)) -> "value size must be more then 2",
+            error(ValidationFailure.MaxSetSize(2, inclusive = true)) -> "value size must be less then or equal to 2",
+            error(ValidationFailure.MaxSetSize(2, inclusive = false)) -> "value size must be less then 2",
+            error(ValidationFailure.NotEmpty) -> "value must not be empty",
+            error(ValidationFailure.NotBlank) -> "value must not be blank",
+            error(ValidationFailure.MinLength(2, inclusive = true)) -> "value length must be longer then or equal to 2",
+            error(ValidationFailure.MinLength(2, inclusive = false)) -> "value length must be longer then 2",
+            error(ValidationFailure.MaxLength(2, inclusive = true)) -> "value length must be shorter then or equal to 2",
+            error(ValidationFailure.MaxLength(2, inclusive = false)) -> "value length must be shorter then 2",
+            error(ValidationFailure.RegExr("[0-9]", "must contain a digit")) -> "value must contain a digit",
+          )
+
+          assertTrue(cases.map((validationError, _) => ValidationFailureDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
+        },
+        test("formats paths with fields, indices, and keys") {
+          val cases = List(
+            error(ValidationFailure.Required, Field("requiredChild"), Field("name")) -> "requiredChild.name is required",
+            error(ValidationFailure.Required, Field("listOfChildren"), Index(1), Field("name")) -> "listOfChildren[1].name is required",
+            error(ValidationFailure.Required, Field("mapOfChildren"), Key("Ala"), Field("name")) -> "mapOfChildren[\"Ala\"].name is required",
+            error(ValidationFailure.Required, Field("mapOfChildren"), Key("Ela"), Field("name")) -> "mapOfChildren[\"Ela\"].name is required",
+            error(ValidationFailure.Required, Key(42), Key("A\"l\\a"), Field("name")) -> "[42][\"A\\\"l\\\\a\"].name is required",
+          )
+
+          assertTrue(cases.map((validationError, _) => ValidationFailureDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
+        },
+        test("formats custom failures with and without a field prefix") {
+          val failure = ValidationFailure.Custom("Expected an integer, got 'abc'")
+
+          assertTrue(
+            ValidationFailureDescriptor.defaultDescriptor.describe(error(failure)) == "Expected an integer, got 'abc'",
+            ValidationFailureDescriptor.defaultDescriptor.describe(error(failure, Field("age"))) ==
+              "age: Expected an integer, got 'abc'",
+          )
+        },
+      ),
+      suite("descriptor integration")(
+        test("preserves original map keys for a custom descriptor") {
+          given Validator[Map[Int, Option[String]], Map[Int, String]] =
+            required[String].label("name").keyValuePairs[Int]
+          val descriptor: ValidationFailureDescriptor[Path] = _.path
+
+          validateZIOWithDescriptor(descriptor)(Map(42 -> Option.empty[String])).exit.map { result =>
+            assertTrue(result == Exit.fail(Chunk(Path(Vector(Key(42), Field("name"))))))
+          }
+        },
+        test("uses the default descriptor when validating") {
+          given Validator[Option[String], String] = labeled("field")(required[String])
+
+          validateZIOWithDefaultDescriptor(Option.empty[String]).exit.map { result =>
+            assertTrue(result == Exit.fail(Chunk("field is required")))
+          }
+        },
+        test("formats both failures from a composed validator") {
+          given Validator[String, (String, Int)] = labeled("field")(notEmpty ++ notBlank.map(_.length))
+
+          validateZIOWithDefaultDescriptor("").exit.map { result =>
+            assertTrue(
+              result match {
+                case Exit.Failure(cause) => cause.failureOption.exists(messages =>
+                  messages.size == 2 && messages.toSet == Set("field must not be empty", "field must not be blank"),
+                )
+                case Exit.Success(_)     => false
+              },
+            )
+          }
+        },
+      ),
+    )
+}

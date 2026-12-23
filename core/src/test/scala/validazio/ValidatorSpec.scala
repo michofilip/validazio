@@ -7,6 +7,10 @@ import zio.prelude.Validation
 import zio.test.*
 
 object ValidatorSpec extends ZIOSpecDefault {
+  private final case class InvalidInteger(value: String) extends ValidationFailure.Custom {
+    override def description: String = s"Expected an integer, got '$value'"
+  }
+
   private case class Child(name: Option[String])
   private case class Parent(
       requiredChild: Option[Child],
@@ -29,6 +33,14 @@ object ValidatorSpec extends ZIOSpecDefault {
 
   private def missing(segments: PathSegment*): ValidationError =
     ValidationError(ValidationFailure.Required, Path(segments.toVector))
+
+  private def failed(failure: ValidationFailure, segments: PathSegment*): Exit[Chunk[ValidationError], Nothing] =
+    Exit.fail(Chunk(ValidationError(failure, Path(segments.toVector))))
+
+  private def integerParser(parse: String => Option[Int] = _.toIntOption): Validator[String, Int] =
+    Validator.fromFunction[String, Int] { value =>
+      Validation.fromOptionWith(InvalidInteger(value))(parse(value))
+    }
 
   override def spec: Spec[TestEnvironment & Scope, Any] = {
     suite("validazio")(
@@ -65,27 +77,17 @@ object ValidatorSpec extends ZIOSpecDefault {
           val description           = "condition"
           given Validator[Int, Int] = condition[Int](_ => false, description)
 
-          validateZIO(42).flip.map { errors =>
-            assertTrue(errors == Chunk(ValidationError(ValidationFailure.Custom(description), Path.empty)))
+          validateZIO(42).exit.map { result =>
+            assertTrue(result == failed(ValidationFailure.Custom(description)))
           }
         },
       ),
       suite("custom validation failures")(
-        test("preserves a typed failure, its path, and its description") {
-          final case class InvalidInteger(value: String) extends ValidationFailure.Custom {
-            override def description: String = s"Expected an integer, got '$value'"
-          }
+        test("preserves a typed failure and its path") {
+          given Validator[String, Int] = integerParser().label("age")
 
-          given Validator[String, Int] = Validator.fromFunction[String, Int] { value =>
-            Validation.fromOptionWith(InvalidInteger(value))(value.toIntOption)
-          }.label("age")
-
-          validateZIO("abc").flip.map { errors =>
-            assertTrue(
-              errors == Chunk(ValidationError(InvalidInteger("abc"), Path(Vector(Field("age"))))),
-              ValidationFailureDescriptor.defaultDescriptor.describe(errors.head) ==
-                "age: Expected an integer, got 'abc'",
-            )
+          validateZIO("abc").exit.map { result =>
+            assertTrue(result == failed(InvalidInteger("abc"), Field("age")))
           }
         },
       ),
@@ -95,33 +97,39 @@ object ValidatorSpec extends ZIOSpecDefault {
           val field                              = Field("requiredChild")
 
           for {
-            absent  <- validateZIO(Option.empty[Child]).flip
-            unnamed <- validateZIO(Option(Child(None))).flip
-          } yield assertTrue(absent == Chunk(missing(field)), unnamed == Chunk(missing(field, Field("name"))))
+            absent  <- validateZIO(Option.empty[Child]).exit
+            unnamed <- validateZIO(Option(Child(None))).exit
+          } yield assertTrue(
+            absent == failed(ValidationFailure.Required, field),
+            unnamed == failed(ValidationFailure.Required, field, Field("name")),
+          )
         },
         test("accumulates list errors at their original zero-based indices") {
           given Validator[List[Child], List[String]] = child.list
 
           for {
-            errors <- validateZIO(List(Child(None), Child(Some("Ola")), Child(None))).flip
+            result <- validateZIO(List(Child(None), Child(Some("Ola")), Child(None))).exit
           } yield assertTrue(
-            errors == Chunk(missing(Index(0), Field("name")), missing(Index(2), Field("name"))),
+            result == Exit.fail(Chunk(missing(Index(0), Field("name")), missing(Index(2), Field("name")))),
           )
         },
         test("allows an absent optional child and adds no segment for a present one") {
           given Validator[Option[Child], Option[String]] = child.optional
 
           for {
-            absent  <- validateZIO(Option.empty[Child])
-            unnamed <- validateZIO(Option(Child(None))).flip
-          } yield assertTrue(absent.isEmpty, unnamed == Chunk(missing(Field("name"))))
+            absent  <- validateZIO(Option.empty[Child]).exit
+            unnamed <- validateZIO(Option(Child(None))).exit
+          } yield assertTrue(
+            absent == Exit.succeed(None),
+            unnamed == failed(ValidationFailure.Required, Field("name")),
+          )
         },
         test("does not index set elements") {
           given Validator[Set[Child], Set[String]] = labeled("children")(child.set)
 
           for {
-            errors <- validateZIO(Set(Child(None))).flip
-          } yield assertTrue(errors == Chunk(missing(Field("children"), Field("name"))))
+            result <- validateZIO(Set(Child(None))).exit
+          } yield assertTrue(result == failed(ValidationFailure.Required, Field("children"), Field("name")))
         },
         test("preserves the original keys when transforming map values") {
           given Validator[Map[Int, Child], Map[Int, String]] = child.keyValuePairs[Int]
@@ -135,8 +143,8 @@ object ValidatorSpec extends ZIOSpecDefault {
           val descriptor: ValidationFailureDescriptor[Path]  = _.path
 
           for {
-            paths <- validateZIOWithDescriptor(descriptor)(Map(42 -> Child(None))).flip
-          } yield assertTrue(paths == Chunk(Path(Vector(Key(42), Field("name")))))
+            result <- validateZIOWithDescriptor(descriptor)(Map(42 -> Child(None))).exit
+          } yield assertTrue(result == Exit.fail(Chunk(Path(Vector(Key(42), Field("name"))))))
         },
         test("keeps separate paths for all failures in the same parent") {
           val name     = Field("name")
@@ -148,44 +156,27 @@ object ValidatorSpec extends ZIOSpecDefault {
           )
 
           for {
-            errors <- validateZIO(invalidParent).flip
-          } yield assertTrue(errors.size == expected.size, errors.toSet == expected)
+            result <- validateZIO(invalidParent).exit
+          } yield assertTrue(
+            result match {
+              case Exit.Failure(cause) => cause.failureOption.exists(errors => errors.size == expected.size && errors.toSet == expected)
+              case Exit.Success(_)     => false
+            },
+          )
         },
-        test("uses value only in the message for an empty path") {
+        test("reports a required failure at an empty path") {
           given Validator[Option[Int], Int] = required
 
           for {
-            errors <- validateZIO(Option.empty[Int]).flip
-          } yield assertTrue(
-            errors == Chunk(ValidationError(ValidationFailure.Required, Path.empty)),
-            errors.map(ValidationFailureDescriptor.defaultDescriptor.describe) == Chunk("value is required"),
-          )
-        },
-        test("escapes string keys and renders other keys without quotes") {
-          val error = missing(Key(42), Key("A\"l\\a"), Field("name"))
-
-          assertTrue(
-            ValidationFailureDescriptor.defaultDescriptor.describe(error) == """[42]["A\"l\\a"].name is required""",
-          )
-        },
-        test("distinguishes child fields, list indices and map keys in messages") {
-          for {
-            errors <- validateZIOWithDefaultDescriptor(invalidParent).flip
-          } yield assertTrue(
-            errors.toList.sorted == List(
-              "requiredChild.name is required",
-              "listOfChildren[1].name is required",
-              "mapOfChildren[\"Ala\"].name is required",
-              "mapOfChildren[\"Ela\"].name is required",
-            ).sorted,
-          )
+            result <- validateZIO(Option.empty[Int]).exit
+          } yield assertTrue(result == failed(ValidationFailure.Required))
         },
         test("prefixes a condition with its field name") {
           given Validator[Int, Int] = labeled("age")(condition(_ > 0, "must be positive"))
 
           for {
-            errors <- validateZIOWithDefaultDescriptor(0).flip
-          } yield assertTrue(errors == Chunk("age: must be positive"))
+            result <- validateZIO(0).exit
+          } yield assertTrue(result == failed(ValidationFailure.Custom("must be positive"), Field("age")))
         },
       ),
       suite("conditional validation")(
@@ -253,17 +244,17 @@ object ValidatorSpec extends ZIOSpecDefault {
             labeled("name")(required[String].when(_ => true))
 
           for {
-            errors <- validateZIO[Option[String], Option[String]](None).flip
-          } yield assertTrue(errors == Chunk(missing(Field("name"))))
+            result <- validateZIO[Option[String], Option[String]](None).exit
+          } yield assertTrue(result == failed(ValidationFailure.Required, Field("name")))
         },
       ),
-      suite("provides function")(
+      suite("built-in validators")(
         suite("'id' that")(
           test("succeeds with the same value") {
             given Validator[Int, Int] = id
 
             for {
-              res <- validateZIOWithDefaultDescriptor(42).exit
+              res <- validateZIO(42).exit
             } yield assertTrue {
               res == Exit.succeed(42)
             }
@@ -274,7 +265,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[Option[Int], Int] = required
 
             for {
-              res <- validateZIOWithDefaultDescriptor(Option(42)).exit
+              res <- validateZIO(Option(42)).exit
             } yield assertTrue {
               res == Exit.succeed(42)
             }
@@ -283,9 +274,9 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[Option[Int], Int] = labeled("value")(required)
 
             for {
-              res <- validateZIOWithDefaultDescriptor(Option.empty[Int]).exit
+              res <- validateZIO(Option.empty[Int]).exit
             } yield assertTrue {
-              res == Exit.fail(Chunk("value is required"))
+              res == failed(ValidationFailure.Required, Field("value"))
             }
           },
         ),
@@ -294,7 +285,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[Int, Int] = condition(_ == 42, "must be 42")
 
             for {
-              res <- validateZIOWithDefaultDescriptor(42).exit
+              res <- validateZIO(42).exit
             } yield assertTrue {
               res == Exit.succeed(42)
             }
@@ -303,9 +294,9 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[Int, Int] = condition(_ == 42, "value must be 42")
 
             for {
-              res <- validateZIOWithDefaultDescriptor(0).exit
+              res <- validateZIO(0).exit
             } yield assertTrue {
-              res == Exit.fail(Chunk("value must be 42"))
+              res == failed(ValidationFailure.Custom("value must be 42"))
             }
           },
         ),
@@ -315,7 +306,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = min(0)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(1).exit
+                res <- validateZIO(1).exit
               } yield assertTrue {
                 res == Exit.succeed(1)
               }
@@ -324,7 +315,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = min(0)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(0).exit
+                res <- validateZIO(0).exit
               } yield assertTrue {
                 res == Exit.succeed(0)
               }
@@ -333,9 +324,9 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = min(0)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(-1).exit
+                res <- validateZIO(-1).exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value must be more then or equal to 0"))
+                res == failed(ValidationFailure.Min(0, inclusive = true))
               }
             },
           ),
@@ -344,7 +335,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = min(0, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(1).exit
+                res <- validateZIO(1).exit
               } yield assertTrue {
                 res == Exit.succeed(1)
               }
@@ -353,18 +344,18 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = min(0, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(0).exit
+                res <- validateZIO(0).exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value must be more then 0"))
+                res == failed(ValidationFailure.Min(0, inclusive = false))
               }
             },
             test("fails if value is smaller than min value") {
               given Validator[Int, Int] = min(0, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(-1).exit
+                res <- validateZIO(-1).exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value must be more then 0"))
+                res == failed(ValidationFailure.Min(0, inclusive = false))
               }
             },
           ),
@@ -375,7 +366,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = max(0)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(-1).exit
+                res <- validateZIO(-1).exit
               } yield assertTrue {
                 res == Exit.succeed(-1)
               }
@@ -384,7 +375,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = max(0)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(0).exit
+                res <- validateZIO(0).exit
               } yield assertTrue {
                 res == Exit.succeed(0)
               }
@@ -393,18 +384,18 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = max(0)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(1).exit
+                res <- validateZIO(1).exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value must be less then or equal to 0"))
+                res == failed(ValidationFailure.Max(0, inclusive = true))
               }
             },
           ),
           suite("when parameter `inclusive` is false")(
-            test("succeeds if value is greater than max value") {
+            test("succeeds if value is smaller than max value") {
               given Validator[Int, Int] = max(0, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(-1).exit
+                res <- validateZIO(-1).exit
               } yield assertTrue {
                 res == Exit.succeed(-1)
               }
@@ -413,18 +404,18 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[Int, Int] = max(0, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(0).exit
+                res <- validateZIO(0).exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value must be less then 0"))
+                res == failed(ValidationFailure.Max(0, inclusive = false))
               }
             },
-            test("fails if value is smaller than max value") {
+            test("fails if value is greater than max value") {
               given Validator[Int, Int] = max(0, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor(1).exit
+                res <- validateZIO(1).exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value must be less then 0"))
+                res == failed(ValidationFailure.Max(0, inclusive = false))
               }
             },
           ),
@@ -434,7 +425,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[String, String] = notEmpty
 
             for {
-              res <- validateZIOWithDefaultDescriptor("test").exit
+              res <- validateZIO("test").exit
             } yield assertTrue {
               res == Exit.succeed("test")
             }
@@ -443,9 +434,9 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[String, String] = notEmpty
 
             for {
-              res <- validateZIOWithDefaultDescriptor("").exit
+              res <- validateZIO("").exit
             } yield assertTrue {
-              res == Exit.fail(Chunk("value must not be empty"))
+              res == failed(ValidationFailure.NotEmpty)
             }
           },
         ),
@@ -454,7 +445,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[String, String] = notBlank
 
             for {
-              res <- validateZIOWithDefaultDescriptor("test").exit
+              res <- validateZIO("test").exit
             } yield assertTrue {
               res == Exit.succeed("test")
             }
@@ -463,18 +454,18 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[String, String] = notBlank
 
             for {
-              res <- validateZIOWithDefaultDescriptor("   ").exit
+              res <- validateZIO("   ").exit
             } yield assertTrue {
-              res == Exit.fail(Chunk("value must not be blank"))
+              res == failed(ValidationFailure.NotBlank)
             }
           },
           test("fails if value is empty string") {
             given Validator[String, String] = notBlank
 
             for {
-              res <- validateZIOWithDefaultDescriptor("").exit
+              res <- validateZIO("").exit
             } yield assertTrue {
-              res == Exit.fail(Chunk("value must not be blank"))
+              res == failed(ValidationFailure.NotBlank)
             }
           },
         ),
@@ -484,7 +475,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = minLength(3)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
                 res == Exit.succeed("test")
               }
@@ -493,7 +484,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = minLength(4)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
                 res == Exit.succeed("test")
               }
@@ -502,9 +493,9 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = minLength(5)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value length must be longer then or equal to 5"))
+                res == failed(ValidationFailure.MinLength(5, inclusive = true))
               }
             },
           ),
@@ -513,7 +504,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = minLength(3, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
                 res == Exit.succeed("test")
               }
@@ -522,18 +513,18 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = minLength(4, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value length must be longer then 4"))
+                res == failed(ValidationFailure.MinLength(4, inclusive = false))
               }
             },
             test("fails if value is a string with length smaller than min length") {
               given Validator[String, String] = minLength(5, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value length must be longer then 5"))
+                res == failed(ValidationFailure.MinLength(5, inclusive = false))
               }
             },
           ),
@@ -544,7 +535,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = maxLength(5)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
                 res == Exit.succeed("test")
               }
@@ -553,7 +544,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = maxLength(4)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
                 res == Exit.succeed("test")
               }
@@ -562,9 +553,9 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = maxLength(3)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value length must be shorter then or equal to 3"))
+                res == failed(ValidationFailure.MaxLength(3, inclusive = true))
               }
             },
           ),
@@ -573,7 +564,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = maxLength(5, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
                 res == Exit.succeed("test")
               }
@@ -582,18 +573,18 @@ object ValidatorSpec extends ZIOSpecDefault {
               given Validator[String, String] = maxLength(4, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value length must be shorter then 4"))
+                res == failed(ValidationFailure.MaxLength(4, inclusive = false))
               }
             },
             test("fails if value is a string with length greater than max length") {
               given Validator[String, String] = maxLength(3, inclusive = false)
 
               for {
-                res <- validateZIOWithDefaultDescriptor("test").exit
+                res <- validateZIO("test").exit
               } yield assertTrue {
-                res == Exit.fail(Chunk("value length must be shorter then 3"))
+                res == failed(ValidationFailure.MaxLength(3, inclusive = false))
               }
             },
           ),
@@ -603,7 +594,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[String, String] = regExr("[0-9]", "must contain a digit")
 
             for {
-              res <- validateZIOWithDefaultDescriptor("test1").exit
+              res <- validateZIO("test1").exit
             } yield assertTrue {
               res == Exit.succeed("test1")
             }
@@ -612,9 +603,9 @@ object ValidatorSpec extends ZIOSpecDefault {
             given Validator[String, String] = regExr("[0-9]", "must contain a digit")
 
             for {
-              res <- validateZIOWithDefaultDescriptor("test").exit
+              res <- validateZIO("test").exit
             } yield assertTrue {
-              res == Exit.fail(Chunk("value must contain a digit"))
+              res == failed(ValidationFailure.RegExr("[0-9]", "must contain a digit"))
             }
           },
         ),
@@ -627,7 +618,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             )
 
             for {
-              res <- validateZIOWithDefaultDescriptor("Test1").exit
+              res <- validateZIO("Test1").exit
             } yield assertTrue {
               res == Exit.succeed(List("Test1", "Test1", "Test1"))
             }
@@ -640,15 +631,18 @@ object ValidatorSpec extends ZIOSpecDefault {
             )
 
             for {
-              res <- validateZIOWithDefaultDescriptor("test").exit
-            } yield assertTrue {
-              res == Exit.fail(
-                Chunk(
-                  "value must contain an uppercase character",
-                  "value must contain a digit",
-                ),
-              )
-            }
+              res <- validateZIO("test").exit
+            } yield assertTrue(
+              res match {
+                case Exit.Failure(cause) => cause.failureOption.exists(errors =>
+                  errors.size == 2 && errors.toSet == Set(
+                    ValidationError(ValidationFailure.RegExr("[A-Z]", "must contain an uppercase character"), Path.empty),
+                    ValidationError(ValidationFailure.RegExr("[0-9]", "must contain a digit"), Path.empty),
+                  ),
+                )
+                case Exit.Success(_)     => false
+              },
+            )
           },
         ),
         suite("'allDiscard' that")(
@@ -660,7 +654,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             )
 
             for {
-              res <- validateZIOWithDefaultDescriptor("Test1").exit
+              res <- validateZIO("Test1").exit
             } yield assertTrue {
               res == Exit.succeed(())
             }
@@ -673,15 +667,134 @@ object ValidatorSpec extends ZIOSpecDefault {
             )
 
             for {
-              res <- validateZIOWithDefaultDescriptor("test").exit
-            } yield assertTrue {
-              res == Exit.fail(
-                Chunk(
-                  "value must contain an uppercase character",
-                  "value must contain a digit",
-                ),
-              )
+              res <- validateZIO("test").exit
+            } yield assertTrue(
+              res match {
+                case Exit.Failure(cause) => cause.failureOption.exists(errors =>
+                  errors.size == 2 && errors.toSet == Set(
+                    ValidationError(ValidationFailure.RegExr("[A-Z]", "must contain an uppercase character"), Path.empty),
+                    ValidationError(ValidationFailure.RegExr("[0-9]", "must contain a digit"), Path.empty),
+                  ),
+                )
+                case Exit.Success(_)     => false
+              },
+            )
+          },
+        ),
+      ),
+      suite("validator composition")(
+        suite("++")(
+          test("accumulates failures and preserves both successful results") {
+            given Validator[String, (String, Int)] = labeled("field")(notEmpty ++ notBlank.map(_.length))
+            val bothFailures = Set(
+              ValidationError(ValidationFailure.NotEmpty, Path(Vector(Field("field")))),
+              ValidationError(ValidationFailure.NotBlank, Path(Vector(Field("field")))),
+            )
+
+            for {
+              empty  <- validateZIO("").exit
+              blank  <- validateZIO(" ").exit
+              result <- validateZIO("abc").exit
+            } yield assertTrue(
+              empty match {
+                case Exit.Failure(cause) => cause.failureOption.exists(errors =>
+                  errors.size == 2 &&
+                    errors.toSet == bothFailures &&
+                    errors.forall(_.path.segments == Vector(Field("field"))),
+                )
+                case Exit.Success(_)     => false
+              },
+              blank == failed(ValidationFailure.NotBlank, Field("field")),
+              result == Exit.succeed(("abc", 3)),
+            )
+          },
+        ),
+        suite(">>")(
+          test("validates the parsed result only after required succeeds") {
+            var parserCalls = 0
+            val parser = integerParser { value =>
+              parserCalls += 1
+              value.toIntOption
             }
+            given Validator[Option[String], Int] = labeled("field")(required[String] >> parser)
+
+            for {
+              missing       <- validateZIO(Option.empty[String]).exit
+              afterMissing  <- ZIO.succeed(parserCalls)
+              parsed        <- validateZIO[Option[String], Int](Some("007")).exit
+              afterParse    <- ZIO.succeed(parserCalls)
+              invalid       <- validateZIO[Option[String], Int](Some("abc")).exit
+              afterInvalid  <- ZIO.succeed(parserCalls)
+            } yield assertTrue(
+              missing == failed(ValidationFailure.Required, Field("field")),
+              afterMissing == 0,
+              parsed == Exit.succeed(7),
+              afterParse == 1,
+              invalid == failed(InvalidInteger("abc"), Field("field")),
+              afterInvalid == 2,
+            )
+          },
+        ),
+        suite("<<")(
+          test("validates the parsed result and keeps the required text") {
+            var parserCalls = 0
+            val parser = integerParser { value =>
+              parserCalls += 1
+              value.toIntOption
+            }
+            given Validator[Option[String], String] = labeled("field")(required[String] << parser)
+
+            for {
+              missing       <- validateZIO(Option.empty[String]).exit
+              afterMissing  <- ZIO.succeed(parserCalls)
+              parsed        <- validateZIO[Option[String], String](Some("007")).exit
+              afterParse    <- ZIO.succeed(parserCalls)
+              invalid       <- validateZIO[Option[String], String](Some("abc")).exit
+              afterInvalid  <- ZIO.succeed(parserCalls)
+            } yield assertTrue(
+              missing == failed(ValidationFailure.Required, Field("field")),
+              afterMissing == 0,
+              parsed == Exit.succeed("007"),
+              afterParse == 1,
+              invalid == failed(InvalidInteger("abc"), Field("field")),
+              afterInvalid == 2,
+            )
+          },
+        ),
+        suite("flatMap")(
+          test("selects a length rule for each present value and returns its input") {
+            var selections = 0
+            given Validator[Option[String], String] = labeled("field") {
+              required[String].flatMap { value =>
+                selections += 1
+                if (value.startsWith("#")) minLength(5)
+                else minLength(3)
+              }
+            }
+
+            for {
+              missing       <- validateZIO(Option.empty[String]).exit
+              afterMissing  <- ZIO.succeed(selections)
+              hashTooShort  <- validateZIO[Option[String], String](Some("#aaa")).exit
+              afterHashFail <- ZIO.succeed(selections)
+              plainTooShort <- validateZIO[Option[String], String](Some("aa")).exit
+              afterPlainFail <- ZIO.succeed(selections)
+              hashValid     <- validateZIO[Option[String], String](Some("#aaaa")).exit
+              afterHashValid <- ZIO.succeed(selections)
+              plainValid    <- validateZIO[Option[String], String](Some("aaa")).exit
+              afterPlainValid <- ZIO.succeed(selections)
+            } yield assertTrue(
+              missing == failed(ValidationFailure.Required, Field("field")),
+              afterMissing == 0,
+              hashTooShort == failed(ValidationFailure.MinLength(5, inclusive = true), Field("field")),
+              afterHashFail == 1,
+              plainTooShort == failed(ValidationFailure.MinLength(3, inclusive = true), Field("field")),
+              afterPlainFail == 2,
+              hashValid == Exit.succeed("#aaaa"),
+              afterHashValid == 3,
+              plainValid == Exit.succeed("aaa"),
+              afterPlainValid == 4,
+            )
           },
         ),
       ),
