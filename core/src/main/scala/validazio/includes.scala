@@ -97,13 +97,13 @@ def minLength(minLength: Int, inclusive: Boolean = true): Validator[String, Stri
     validationFailure = ValidationFailure.MinLength(minLength, inclusive),
   )
 
-def maxLength[T: PartialOrd](maxLength: Int, inclusive: Boolean = true): Validator[String, String] =
+def maxLength(maxLength: Int, inclusive: Boolean = true): Validator[String, String] =
   fromPredicate(
     predicate = value => if (inclusive) value.length <= maxLength else value.length < maxLength,
     validationFailure = ValidationFailure.MaxLength(maxLength, inclusive),
   )
 
-def regExr(regex: String, description: String): Validator[String, String] =
+def containsRegex(regex: String, description: String): Validator[String, String] =
   fromPredicate(
     predicate = regex.r.findFirstMatchIn(_).isDefined,
     validationFailure = ValidationFailure.RegExr(regex, description),

@@ -589,9 +589,9 @@ object ValidatorSpec extends ZIOSpecDefault {
             },
           ),
         ),
-        suite("'regExr' that")(
+        suite("'containsRegex' that")(
           test("succeeds if value is a string that satisfies regex") {
-            given Validator[String, String] = regExr("[0-9]", "must contain a digit")
+            given Validator[String, String] = containsRegex("[0-9]", "must contain a digit")
 
             for {
               res <- validateZIO("test1").exit
@@ -600,7 +600,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             }
           },
           test("fails if value is a string that does not satisfy regex") {
-            given Validator[String, String] = regExr("[0-9]", "must contain a digit")
+            given Validator[String, String] = containsRegex("[0-9]", "must contain a digit")
 
             for {
               res <- validateZIO("test").exit
@@ -612,9 +612,9 @@ object ValidatorSpec extends ZIOSpecDefault {
         suite("'all' that")(
           test("succeeds if all validators succeed") {
             given Validator[String, List[String]] = all(
-              regExr("[a-z]", "must contain a lowercase character"),
-              regExr("[A-Z]", "must contain an uppercase character"),
-              regExr("[0-9]", "must contain a digit"),
+              containsRegex("[a-z]", "must contain a lowercase character"),
+              containsRegex("[A-Z]", "must contain an uppercase character"),
+              containsRegex("[0-9]", "must contain a digit"),
             )
 
             for {
@@ -625,9 +625,9 @@ object ValidatorSpec extends ZIOSpecDefault {
           },
           test("fails if any of validators fail") {
             given Validator[String, List[String]] = all(
-              regExr("[a-z]", "must contain a lowercase character"),
-              regExr("[A-Z]", "must contain an uppercase character"),
-              regExr("[0-9]", "must contain a digit"),
+              containsRegex("[a-z]", "must contain a lowercase character"),
+              containsRegex("[A-Z]", "must contain an uppercase character"),
+              containsRegex("[0-9]", "must contain a digit"),
             )
 
             for {
@@ -648,9 +648,9 @@ object ValidatorSpec extends ZIOSpecDefault {
         suite("'allDiscard' that")(
           test("succeeds if all validators succeed and discards results") {
             given Validator[String, Unit] = allDiscard(
-              regExr("[a-z]", "must contain a lowercase character"),
-              regExr("[A-Z]", "must contain an uppercase character"),
-              regExr("[0-9]", "must contain a digit"),
+              containsRegex("[a-z]", "must contain a lowercase character"),
+              containsRegex("[A-Z]", "must contain an uppercase character"),
+              containsRegex("[0-9]", "must contain a digit"),
             )
 
             for {
@@ -661,9 +661,9 @@ object ValidatorSpec extends ZIOSpecDefault {
           },
           test("fails if any of validators fail") {
             given Validator[String, Unit] = allDiscard(
-              regExr("[a-z]", "must contain a lowercase character"),
-              regExr("[A-Z]", "must contain an uppercase character"),
-              regExr("[0-9]", "must contain a digit"),
+              containsRegex("[a-z]", "must contain a lowercase character"),
+              containsRegex("[A-Z]", "must contain an uppercase character"),
+              containsRegex("[0-9]", "must contain a digit"),
             )
 
             for {

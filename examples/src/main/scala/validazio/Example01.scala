@@ -26,11 +26,11 @@ object Example01 extends ZIOAppDefault {
     val passwordValidator = user.field("password", _.password) {
       allDiscard(
         minLength(8),
-        regExr("[a-z]", "must contain a lowercase character"),
-        regExr("[A-Z]", "must contain an uppercase character"),
-        regExr("[0-9]", "must contain a digit"),
-        regExr("[@#$%&_]", "must contain a special character"),
-        regExr("^\\S*$", "must not contain a whitespace character"),
+        containsRegex("[a-z]", "must contain a lowercase character"),
+        containsRegex("[A-Z]", "must contain an uppercase character"),
+        containsRegex("[0-9]", "must contain a digit"),
+        containsRegex("[@#$%&_]", "must contain a special character"),
+        containsRegex("^\\S*$", "must not contain a whitespace character"),
       )
     }
 

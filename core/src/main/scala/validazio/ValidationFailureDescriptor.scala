@@ -21,28 +21,28 @@ object ValidationFailureDescriptor {
         s"$name must be false"
 
       case ValidationFailure.Min(min, inclusive) =>
-        if (inclusive) s"$name must be more then or equal to $min"
-        else s"$name must be more then $min"
+        if (inclusive) s"$name must be more than or equal to $min"
+        else s"$name must be more than $min"
 
       case ValidationFailure.Max(max, inclusive) =>
-        if (inclusive) s"$name must be less then or equal to $max"
-        else s"$name must be less then $max"
+        if (inclusive) s"$name must be less than or equal to $max"
+        else s"$name must be less than $max"
 
       case ValidationFailure.MinSize(minSize, inclusive) =>
-        if (inclusive) s"$name size must be more then or equal to $minSize"
-        else s"$name size must be more then $minSize"
+        if (inclusive) s"$name size must be more than or equal to $minSize"
+        else s"$name size must be more than $minSize"
 
       case ValidationFailure.MaxSize(maxSize, inclusive) =>
-        if (inclusive) s"$name size must be less then or equal to $maxSize"
-        else s"$name size must be less then $maxSize"
+        if (inclusive) s"$name size must be less than or equal to $maxSize"
+        else s"$name size must be less than $maxSize"
 
       case ValidationFailure.MinSetSize(minSize, inclusive) =>
-        if (inclusive) s"$name size must be more then or equal to $minSize"
-        else s"$name size must be more then $minSize"
+        if (inclusive) s"$name size must be more than or equal to $minSize"
+        else s"$name size must be more than $minSize"
 
       case ValidationFailure.MaxSetSize(maxSize, inclusive) =>
-        if (inclusive) s"$name size must be less then or equal to $maxSize"
-        else s"$name size must be less then $maxSize"
+        if (inclusive) s"$name size must be less than or equal to $maxSize"
+        else s"$name size must be less than $maxSize"
 
       case ValidationFailure.NotEmpty =>
         s"$name must not be empty"
@@ -51,12 +51,12 @@ object ValidationFailureDescriptor {
         s"$name must not be blank"
 
       case ValidationFailure.MinLength(minLength, inclusive) =>
-        if (inclusive) s"$name length must be longer then or equal to $minLength"
-        else s"$name length must be longer then $minLength"
+        if (inclusive) s"$name length must be longer than or equal to $minLength"
+        else s"$name length must be longer than $minLength"
 
       case ValidationFailure.MaxLength(maxLength, inclusive) =>
-        if (inclusive) s"$name length must be shorter then or equal to $maxLength"
-        else s"$name length must be shorter then $maxLength"
+        if (inclusive) s"$name length must be shorter than or equal to $maxLength"
+        else s"$name length must be shorter than $maxLength"
 
       case ValidationFailure.RegExr(_, description) =>
         s"$name $description"
