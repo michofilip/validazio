@@ -1,6 +1,6 @@
-ThisBuild / version := "0.3.6-SNAPSHOT"
+ThisBuild / version := "0.3.7-SNAPSHOT"
 
-ThisBuild / scalaVersion := "3.8.3"
+ThisBuild / scalaVersion := "3.9.0"
 
 val zioVersion        = "2.1.28"
 val zioPreludeVersion = "1.0.0-RC49"
