@@ -92,6 +92,35 @@ object ValidatorSpec extends ZIOSpecDefault {
         },
       ),
       suite("validation paths")(
+        test("uses the field path only for rules composed inside field") {
+          case class User(age: Option[Int])
+
+          val user   = Validator.forType[User]
+          val age    = user.field("age", _.age)(required[Int])
+          val minAge = ValidationFailure.Min(18, inclusive = true)
+
+          def checkScope(inside: Validator[User, Int], outside: Validator[User, Int]): TestResult = {
+            def at(parent: Path): TestResult = {
+              val field   = parent.addField("age")
+              val missing = Validation.fail(ValidationError(ValidationFailure.Required, field))
+
+              assertTrue(
+                inside.validate(User(Some(18)), parent) == Validation.succeed(18),
+                outside.validate(User(Some(18)), parent) == Validation.succeed(18),
+                inside.validate(User(None), parent) == missing,
+                outside.validate(User(None), parent) == missing,
+                inside.validate(User(Some(15)), parent) == Validation.fail(ValidationError(minAge, field)),
+                outside.validate(User(Some(15)), parent) == Validation.fail(ValidationError(minAge, parent)),
+              )
+            }
+
+            at(Path.empty) && at(Path.empty.addField("profile"))
+          }
+
+          checkScope(user.field("age", _.age)(required[Int] >> min(18)), age >> min(18)) &&
+            checkScope(user.field("age", _.age)(required[Int] << min(18)), age << min(18)) &&
+            checkScope(user.field("age", _.age)(required[Int].flatMap(_ => min(18))), age.flatMap(_ => min(18)))
+        },
         test("distinguishes a missing child from a missing name") {
           given Validator[Option[Child], String] = requiredChild
           val field                              = Field("requiredChild")

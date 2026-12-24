@@ -39,8 +39,28 @@ object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
 
           assertTrue(cases.map((validationError, _) => ValidationFailureDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
         },
+        test("distinguishes a minimum age failure on a field from one at the root") {
+          val failure    = ValidationFailure.Min(18, inclusive = true)
+          val descriptor = ValidationFailureDescriptor.defaultDescriptor
+
+          assertTrue(
+            descriptor.describe(error(failure, Field("age"))) == "age must be more than or equal to 18",
+            descriptor.describe(error(failure)) == "value must be more than or equal to 18",
+          )
+        },
         test("formats paths with fields, indices, and keys") {
           val cases = List(
+            error(ValidationFailure.Required, Field("user.name")) -> "\"user.name\" is required",
+            error(ValidationFailure.Required, Field("user"), Field("name")) -> "user.name is required",
+            error(ValidationFailure.Required, Key("user.name")) -> "[\"user.name\"] is required",
+            error(ValidationFailure.Required, Field("items[0]")) -> "\"items[0]\" is required",
+            error(ValidationFailure.Required, Field("items"), Index(0)) -> "items[0] is required",
+            error(ValidationFailure.Required, Field("")) -> "\"\" is required",
+            error(ValidationFailure.Required, Field(""), Field("name")) -> "\"\".name is required",
+            error(ValidationFailure.Required, Field("a[")) -> "\"a[\" is required",
+            error(ValidationFailure.Required, Field("a]")) -> "\"a]\" is required",
+            error(ValidationFailure.Required, Field("a\"b")) -> "\"a\\\"b\" is required",
+            error(ValidationFailure.Required, Field("a\\b")) -> "\"a\\\\b\" is required",
             error(ValidationFailure.Required, Field("requiredChild"), Field("name")) -> "requiredChild.name is required",
             error(ValidationFailure.Required, Field("listOfChildren"), Index(1), Field("name")) -> "listOfChildren[1].name is required",
             error(ValidationFailure.Required, Field("mapOfChildren"), Key("Ala"), Field("name")) -> "mapOfChildren[\"Ala\"].name is required",
@@ -57,6 +77,16 @@ object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
             ValidationFailureDescriptor.defaultDescriptor.describe(error(failure)) == "Expected an integer, got 'abc'",
             ValidationFailureDescriptor.defaultDescriptor.describe(error(failure, Field("age"))) ==
               "age: Expected an integer, got 'abc'",
+          )
+        },
+      ),
+      suite("path formatting")(
+        test("quotes fields containing the full non-empty delimiter") {
+          val path = Path.empty.addField("a:b").addField("c::d").addField("e.f")
+
+          assertTrue(
+            path.prettify("::") == "a:b::\"c::d\"::e.f",
+            path.prettify("") == "a:bc::de.f",
           )
         },
       ),
