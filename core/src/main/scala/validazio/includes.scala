@@ -57,13 +57,19 @@ def max[T: PartialOrd](max: T, inclusive: Boolean = true): Validator[T, T] =
 
 def minSize[T <: Seq[?]](minSize: Int, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
-    predicate = value => if (inclusive) value.size >= minSize else value.size > minSize,
+    predicate = value => {
+      val cmp = value.sizeCompare(minSize)
+      if (inclusive) cmp >= 0 else cmp > 0
+    },
     validationFailure = ValidationFailure.MinSize(minSize, inclusive),
   )
 
 def maxSize[T <: Seq[?]](maxSize: Int, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
-    predicate = value => if (inclusive) value.size <= maxSize else value.size < maxSize,
+    predicate = value => {
+      val cmp = value.sizeCompare(maxSize)
+      if (inclusive) cmp <= 0 else cmp < 0
+    },
     validationFailure = ValidationFailure.MaxSize(maxSize, inclusive),
   )
 
@@ -104,8 +110,10 @@ def maxLength(maxLength: Int, inclusive: Boolean = true): Validator[String, Stri
   )
 
 def containsRegex(regex: String, description: String): Validator[String, String] =
+  lazy val compiled = regex.r
+
   fromPredicate(
-    predicate = regex.r.findFirstMatchIn(_).isDefined,
+    predicate = value => compiled.findFirstIn(value).isDefined,
     validationFailure = ValidationFailure.RegExr(regex, description),
   )
 

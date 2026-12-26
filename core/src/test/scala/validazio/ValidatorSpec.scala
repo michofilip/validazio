@@ -6,6 +6,8 @@ import zio.*
 import zio.prelude.Validation
 import zio.test.*
 
+import java.util.regex.PatternSyntaxException
+
 object ValidatorSpec extends ZIOSpecDefault {
   private final case class InvalidInteger(value: String) extends ValidationFailure.Custom {
     override def description: String = s"Expected an integer, got '$value'"
@@ -36,6 +38,9 @@ object ValidatorSpec extends ZIOSpecDefault {
 
   private def failed(failure: ValidationFailure, segments: PathSegment*): Exit[Chunk[ValidationError], Nothing] =
     Exit.fail(Chunk(ValidationError(failure, Path(segments.toVector))))
+
+  private def guardedSequence: LazyList[Int] =
+    LazyList(1, 2, 3).lazyAppendedAll(throw new IllegalStateException("unexpected tail evaluation"))
 
   private def integerParser(parse: String => Option[Int] = _.toIntOption): Validator[String, Int] =
     Validator.fromFunction[String, Int] { value =>
@@ -449,6 +454,53 @@ object ValidatorSpec extends ZIOSpecDefault {
             },
           ),
         ),
+        suite("sequence size")(
+          List(true, false).map { inclusive =>
+            suite(s"when parameter `inclusive` is $inclusive")(
+              test("minSize checks lists below, at and above the limit") {
+                given Validator[List[Int], List[Int]] = minSize(2, inclusive)
+                val failure = failed(ValidationFailure.MinSize(2, inclusive))
+
+                for {
+                  below <- validateZIO(List(1)).exit
+                  at    <- validateZIO(List(1, 2)).exit
+                  above <- validateZIO(List(1, 2, 3)).exit
+                } yield assertTrue(
+                  below == failure,
+                  at == (if (inclusive) Exit.succeed(List(1, 2)) else failure),
+                  above == Exit.succeed(List(1, 2, 3)),
+                )
+              },
+              test("maxSize checks lists below, at and above the limit") {
+                given Validator[List[Int], List[Int]] = maxSize(2, inclusive)
+                val failure = failed(ValidationFailure.MaxSize(2, inclusive))
+
+                for {
+                  below <- validateZIO(List(1)).exit
+                  at    <- validateZIO(List(1, 2)).exit
+                  above <- validateZIO(List(1, 2, 3)).exit
+                } yield assertTrue(
+                  below == Exit.succeed(List(1)),
+                  at == (if (inclusive) Exit.succeed(List(1, 2)) else failure),
+                  above == failure,
+                )
+              },
+              test("minSize returns the original LazyList without forcing its tail") {
+                given Validator[LazyList[Int], LazyList[Int]] = minSize(2, inclusive)
+                val value = guardedSequence
+
+                validateZIO(value).map(result => assertTrue(result eq value))
+              },
+              test("maxSize rejects a LazyList without forcing its tail") {
+                given Validator[LazyList[Int], LazyList[Int]] = maxSize(2, inclusive)
+
+                validateZIO(guardedSequence).exit.map { result =>
+                  assertTrue(result == failed(ValidationFailure.MaxSize(2, inclusive)))
+                }
+              },
+            )
+          }*,
+        ),
         suite("'notEmpty' that")(
           test("succeeds if value is not empty string") {
             given Validator[String, String] = notEmpty
@@ -635,6 +687,29 @@ object ValidatorSpec extends ZIOSpecDefault {
               res <- validateZIO("test").exit
             } yield assertTrue {
               res == failed(ValidationFailure.RegExr("[0-9]", "must contain a digit"))
+            }
+          },
+          test("checks each input independently when reusing the same validator") {
+            given Validator[String, String] = containsRegex("[0-9]", "must contain a digit")
+
+            for {
+              first  <- validateZIO("a1b").exit
+              second <- validateZIO("abc").exit
+              third  <- validateZIO("c2d").exit
+            } yield assertTrue(
+              first == Exit.succeed("a1b"),
+              second == failed(ValidationFailure.RegExr("[0-9]", "must contain a digit")),
+              third == Exit.succeed("c2d"),
+            )
+          },
+          test("reports invalid regex syntax as a defect only when the effect runs") {
+            given Validator[String, String] = containsRegex("[", "invalid regex")
+            val effect = validateZIO("abc")
+
+            effect.exit.map { result =>
+              assertTrue(result.causeOption.exists { cause =>
+                cause.failureOption.isEmpty && cause.defects.exists(_.isInstanceOf[PatternSyntaxException])
+              })
             }
           },
         ),
