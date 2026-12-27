@@ -13,7 +13,7 @@ sealed trait Validator[In, Out] {
   final def map[Out2](f: Out => Out2): Validator[In, Out2] =
     MapValidator(this, f)
 
-  final def contraMap[In0](f: In0 => In): Validator[In0, Out] =
+  final def contramap[In0](f: In0 => In): Validator[In0, Out] =
     ContraMapValidator(this, f)
 
   final def flatMap[Out2](f: Out => Validator[Out, Out2]): Validator[In, Out2] =
@@ -38,7 +38,7 @@ sealed trait Validator[In, Out] {
     ListValidator(this)
 
   final def set: Validator[Set[In], Set[Out]] =
-    ForEachValidator[In, Out, List](this).map(_.toSet).contraMap(_.toList)
+    ForEachValidator[In, Out, List](this).map(_.toSet).contramap(_.toList)
 
   final def keyValuePairs[K]: Validator[Map[K, In], Map[K, Out]] =
     KeyValuePairsValidator(this)

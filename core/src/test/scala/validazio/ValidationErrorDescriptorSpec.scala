@@ -4,12 +4,12 @@ import validazio.PathSegment.*
 import zio.*
 import zio.test.*
 
-object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
+object ValidationErrorDescriptorSpec extends ZIOSpecDefault {
   private def error(failure: ValidationFailure, segments: PathSegment*): ValidationError =
     ValidationError(failure, Path(segments.toVector))
 
   override def spec: Spec[TestEnvironment & Scope, Any] =
-    suite("validation failure descriptor")(
+    suite("validation error descriptor")(
       suite("default descriptor")(
         test("formats rule failures") {
           val cases = List(
@@ -34,14 +34,14 @@ object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
             error(ValidationFailure.MinLength(2, inclusive = false)) -> "value length must be longer than 2",
             error(ValidationFailure.MaxLength(2, inclusive = true)) -> "value length must be shorter than or equal to 2",
             error(ValidationFailure.MaxLength(2, inclusive = false)) -> "value length must be shorter than 2",
-            error(ValidationFailure.RegExr("[0-9]", "must contain a digit")) -> "value must contain a digit",
+            error(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit")) -> "value must contain a digit",
           )
 
-          assertTrue(cases.map((validationError, _) => ValidationFailureDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
+          assertTrue(cases.map((validationError, _) => ValidationErrorDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
         },
         test("distinguishes a minimum age failure on a field from one at the root") {
           val failure    = ValidationFailure.Min(18, inclusive = true)
-          val descriptor = ValidationFailureDescriptor.defaultDescriptor
+          val descriptor = ValidationErrorDescriptor.defaultDescriptor
 
           assertTrue(
             descriptor.describe(error(failure, Field("age"))) == "age must be more than or equal to 18",
@@ -68,14 +68,14 @@ object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
             error(ValidationFailure.Required, Key(42), Key("A\"l\\a"), Field("name")) -> "[42][\"A\\\"l\\\\a\"].name is required",
           )
 
-          assertTrue(cases.map((validationError, _) => ValidationFailureDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
+          assertTrue(cases.map((validationError, _) => ValidationErrorDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
         },
         test("formats custom failures with and without a field prefix") {
           val failure = ValidationFailure.Custom("Expected an integer, got 'abc'")
 
           assertTrue(
-            ValidationFailureDescriptor.defaultDescriptor.describe(error(failure)) == "Expected an integer, got 'abc'",
-            ValidationFailureDescriptor.defaultDescriptor.describe(error(failure, Field("age"))) ==
+            ValidationErrorDescriptor.defaultDescriptor.describe(error(failure)) == "Expected an integer, got 'abc'",
+            ValidationErrorDescriptor.defaultDescriptor.describe(error(failure, Field("age"))) ==
               "age: Expected an integer, got 'abc'",
           )
         },
@@ -94,7 +94,7 @@ object ValidationFailureDescriptorSpec extends ZIOSpecDefault {
         test("preserves original map keys for a custom descriptor") {
           given Validator[Map[Int, Option[String]], Map[Int, String]] =
             required[String].label("name").keyValuePairs[Int]
-          val descriptor: ValidationFailureDescriptor[Path] = _.path
+          val descriptor: ValidationErrorDescriptor[Path] = _.path
 
           validateZIOWithDescriptor(descriptor)(Map(42 -> Option.empty[String])).exit.map { result =>
             assertTrue(result == Exit.fail(Chunk(Path(Vector(Key(42), Field("name"))))))

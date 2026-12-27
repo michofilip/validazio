@@ -14,6 +14,6 @@ final class FieldBuilder[In] {
     * With `None`, both report `age` because `required` runs inside `field`.
     */
   def field[A, B](name: String, get: In => A)(validator: Validator[A, B]): Validator[In, B] = {
-    validator.label(name).contraMap(get)
+    validator.label(name).contramap(get)
   }
 }

@@ -1,12 +1,12 @@
 package validazio
 
-trait ValidationFailureDescriptor[T] {
+trait ValidationErrorDescriptor[T] {
   def describe(error: ValidationError): T
 }
 
-object ValidationFailureDescriptor {
+object ValidationErrorDescriptor {
 
-  def defaultDescriptor: ValidationFailureDescriptor[String] = error => {
+  def defaultDescriptor: ValidationErrorDescriptor[String] = error => {
     val path = error.path.prettify()
     val name = if (error.path.segments.isEmpty) "value" else path
 
@@ -58,7 +58,7 @@ object ValidationFailureDescriptor {
         if (inclusive) s"$name length must be shorter than or equal to $maxLength"
         else s"$name length must be shorter than $maxLength"
 
-      case ValidationFailure.RegExr(_, description) =>
+      case ValidationFailure.ContainsRegex(_, description) =>
         s"$name $description"
 
       case custom: ValidationFailure.Custom =>

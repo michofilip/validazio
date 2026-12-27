@@ -9,7 +9,7 @@ def validateZIO[In, Out](value: In): Validator[In, Out] ?=> IO[Chunk[ValidationE
     valid.validate(value).mapError(Chunk.single).toZIOAssociative
   }
 
-def validateZIOWithDescriptor[In, Err, Out](descriptor: ValidationFailureDescriptor[Err])(
+def validateZIOWithDescriptor[In, Err, Out](descriptor: ValidationErrorDescriptor[Err])(
     value: In,
 ): Validator[In, Out] ?=> IO[Chunk[Err], Out] =
   validateZIO(value).mapError(_.map(descriptor.describe))
@@ -17,7 +17,7 @@ def validateZIOWithDescriptor[In, Err, Out](descriptor: ValidationFailureDescrip
 def validateZIOWithDefaultDescriptor[In, Out](
     value: In,
 ): Validator[In, Out] ?=> IO[Chunk[String], Out] =
-  validateZIOWithDescriptor(ValidationFailureDescriptor.defaultDescriptor)(value)
+  validateZIOWithDescriptor(ValidationErrorDescriptor.defaultDescriptor)(value)
 
 def labeled[In, Out](label: String)(validator: Validator[In, Out]): Validator[In, Out] =
   validator.label(label)
@@ -114,7 +114,7 @@ def containsRegex(regex: String, description: String): Validator[String, String]
 
   fromPredicate(
     predicate = value => compiled.findFirstIn(value).isDefined,
-    validationFailure = ValidationFailure.RegExr(regex, description),
+    validationFailure = ValidationFailure.ContainsRegex(regex, description),
   )
 
 def all[In, Out](validators: Validator[In, Out]*): Validator[In, List[Out]] =

@@ -34,5 +34,5 @@ object ValidationFailure {
   case object NotBlank extends ValidationFailure
   final case class MinLength(min: Int, inclusive: Boolean) extends ValidationFailure
   final case class MaxLength(max: Int, inclusive: Boolean) extends ValidationFailure
-  final case class RegExr(regex: String, description: String) extends ValidationFailure
+  final case class ContainsRegex(regex: String, description: String) extends ValidationFailure
 }

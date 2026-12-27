@@ -20,12 +20,12 @@ object ValidatorSpec extends ZIOSpecDefault {
       mapOfChildren: Map[String, Child],
   )
 
-  private val child         = required[String].label("name").contraMap[Child](_.name)
+  private val child         = required[String].label("name").contramap[Child](_.name)
   private val requiredChild = labeled("requiredChild")(required[Child] >> child)
   private given Validator[Parent, (String, List[String], Map[String, String])] =
-    requiredChild.contraMap[Parent](_.requiredChild) ++
-      labeled("listOfChildren")(child.list).contraMap[Parent](_.listOfChildren) ++
-      labeled("mapOfChildren")(child.keyValuePairs[String]).contraMap[Parent](_.mapOfChildren)
+    requiredChild.contramap[Parent](_.requiredChild) ++
+      labeled("listOfChildren")(child.list).contramap[Parent](_.listOfChildren) ++
+      labeled("mapOfChildren")(child.keyValuePairs[String]).contramap[Parent](_.mapOfChildren)
 
   private val invalidParent = Parent(
     Some(Child(None)),
@@ -257,7 +257,7 @@ object ValidatorSpec extends ZIOSpecDefault {
         },
         test("passes the original key to a custom descriptor") {
           given Validator[Map[Int, Child], Map[Int, String]] = child.keyValuePairs[Int]
-          val descriptor: ValidationFailureDescriptor[Path]  = _.path
+          val descriptor: ValidationErrorDescriptor[Path]  = _.path
 
           for {
             result <- validateZIOWithDescriptor(descriptor)(Map(42 -> Child(None))).exit
@@ -827,7 +827,7 @@ object ValidatorSpec extends ZIOSpecDefault {
             for {
               res <- validateZIO("test").exit
             } yield assertTrue {
-              res == failed(ValidationFailure.RegExr("[0-9]", "must contain a digit"))
+              res == failed(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit"))
             }
           },
           test("checks each input independently when reusing the same validator") {
@@ -839,7 +839,7 @@ object ValidatorSpec extends ZIOSpecDefault {
               third  <- validateZIO("c2d").exit
             } yield assertTrue(
               first == Exit.succeed("a1b"),
-              second == failed(ValidationFailure.RegExr("[0-9]", "must contain a digit")),
+              second == failed(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit")),
               third == Exit.succeed("c2d"),
             )
           },
@@ -886,8 +886,8 @@ object ValidatorSpec extends ZIOSpecDefault {
               res match {
                 case Exit.Failure(cause) => cause.failureOption.exists(errors =>
                   errors.size == 2 && errors.toSet == Set(
-                    ValidationError(ValidationFailure.RegExr("[A-Z]", "must contain an uppercase character"), Path.empty),
-                    ValidationError(ValidationFailure.RegExr("[0-9]", "must contain a digit"), Path.empty),
+                    ValidationError(ValidationFailure.ContainsRegex("[A-Z]", "must contain an uppercase character"), Path.empty),
+                    ValidationError(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit"), Path.empty),
                   ),
                 )
                 case Exit.Success(_)     => false
@@ -927,8 +927,8 @@ object ValidatorSpec extends ZIOSpecDefault {
               res match {
                 case Exit.Failure(cause) => cause.failureOption.exists(errors =>
                   errors.size == 2 && errors.toSet == Set(
-                    ValidationError(ValidationFailure.RegExr("[A-Z]", "must contain an uppercase character"), Path.empty),
-                    ValidationError(ValidationFailure.RegExr("[0-9]", "must contain a digit"), Path.empty),
+                    ValidationError(ValidationFailure.ContainsRegex("[A-Z]", "must contain an uppercase character"), Path.empty),
+                    ValidationError(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit"), Path.empty),
                   ),
                 )
                 case Exit.Success(_)     => false
@@ -969,8 +969,8 @@ object ValidatorSpec extends ZIOSpecDefault {
                 case Exit.Failure(cause) => cause.failureOption.exists(errors =>
                   errors.size == 3 && errors.toSet == Set(
                     ValidationError(ValidationFailure.MinLength(3, inclusive = true), Path.empty),
-                    ValidationError(ValidationFailure.RegExr("[A-Z]", "must contain an uppercase character"), Path.empty),
-                    ValidationError(ValidationFailure.RegExr("[0-9]", "must contain a digit"), Path.empty),
+                    ValidationError(ValidationFailure.ContainsRegex("[A-Z]", "must contain an uppercase character"), Path.empty),
+                    ValidationError(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit"), Path.empty),
                   )
                 )
                 case Exit.Success(_) => false
