@@ -499,7 +499,7 @@ object ValidatorSpec extends ZIOSpecDefault {
                 }
               },
             )
-          }*,
+          },
         ),
         suite("'notEmpty' that")(
           test("succeeds if value is not empty string") {
@@ -782,6 +782,60 @@ object ValidatorSpec extends ZIOSpecDefault {
                 )
                 case Exit.Success(_)     => false
               },
+            )
+          },
+        ),
+        suite("'checkAll' that")(
+          test("succeeds with the original input when all rules succeed") {
+            val rules: Seq[Validator[String, ?]] = Seq(
+              notEmpty,
+              minLength(3).map(_.length),
+              containsRegex("[a-z]", "must contain a lowercase character"),
+            )
+            given Validator[String, String] = validazio.checkAll(rules*)
+            val legacy: Validator[String, String] = id[String] << allDiscard(rules*)
+
+            for {
+              res <- validateZIO("abc").exit
+            } yield assertTrue(
+              res == Exit.succeed("abc"),
+              legacy.validate("abc") == Validation.succeed("abc"),
+            )
+          },
+          test("accumulates errors from every failing rule") {
+            val rules: Seq[Validator[String, ?]] = Seq(
+              minLength(3),
+              containsRegex("[A-Z]", "must contain an uppercase character"),
+              containsRegex("[0-9]", "must contain a digit"),
+            )
+            given Validator[String, String] = validazio.checkAll(rules*)
+            val legacy: Validator[String, String] = id[String] << allDiscard(rules*)
+
+            for {
+              res <- validateZIO("ab").exit
+            } yield assertTrue(
+              res match {
+                case Exit.Failure(cause) => cause.failureOption.exists(errors =>
+                  errors.size == 3 && errors.toSet == Set(
+                    ValidationError(ValidationFailure.MinLength(3, inclusive = true), Path.empty),
+                    ValidationError(ValidationFailure.RegExr("[A-Z]", "must contain an uppercase character"), Path.empty),
+                    ValidationError(ValidationFailure.RegExr("[0-9]", "must contain a digit"), Path.empty),
+                  )
+                )
+                case Exit.Success(_) => false
+              },
+              legacy.validate("ab") == validazio.checkAll(rules*).validate("ab"),
+            )
+          },
+          test("treats an empty rule list as the identity") {
+            given Validator[Int, Int] = validazio.checkAll[Int]()
+            val legacy: Validator[Int, Int] = id[Int] << allDiscard()
+
+            for {
+              res <- validateZIO(42).exit
+            } yield assertTrue(
+              res == Exit.succeed(42),
+              legacy.validate(42) == Validation.succeed(42),
             )
           },
         ),

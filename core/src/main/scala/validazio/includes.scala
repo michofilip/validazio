@@ -123,5 +123,8 @@ def all[In, Out](validators: Validator[In, Out]*): Validator[In, List[Out]] =
 def allDiscard[In](validators: Validator[In, ?]*): Validator[In, Unit] =
   AllValidator(validators.toList.map(_.unit)).unit
 
+def checkAll[In](validators: Validator[In, ?]*): Validator[In, In] =
+  id[In] << allDiscard(validators*)
+
 def valid[In, Out]: Validator[In, Out] ?=> Validator[In, Out] =
   summon[Validator[In, Out]]

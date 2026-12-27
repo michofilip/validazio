@@ -28,7 +28,7 @@ object Example05 extends ZIOAppDefault {
       required >> minLength(5).unless(_ == "TEST")
     }
 
-    id << allDiscard(
+    checkAll(
       field1Validator,
       field2Validator,
       field3Validator,

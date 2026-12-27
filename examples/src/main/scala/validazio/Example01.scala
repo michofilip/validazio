@@ -45,7 +45,7 @@ object Example01 extends ZIOAppDefault {
       isTrue.unit
     }
 
-    id << allDiscard(
+    checkAll(
       usernameValidator,
       passwordValidator,
       ageValidator,
