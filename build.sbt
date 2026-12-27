@@ -12,7 +12,7 @@ val dependencies = Seq[ModuleID](
   "dev.zio" %% "zio-prelude"  % zioPreludeVersion,
 )
 
-lazy val root = (project in file("."))
+lazy val root = rootProject
   .settings(
     name           := "validazio-root",
     publish / skip := true,
