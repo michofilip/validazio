@@ -2,7 +2,7 @@
 
 This checklist prepares a release without publishing it automatically.
 
-**Current status:** the public registry has not been selected and version `0.4.8` is not published. Do not publish until the destination and its requirements are confirmed.
+**Current status:** the public registry has not been selected and version `0.4.9` is not published. Do not publish until the destination and its requirements are confirmed.
 
 ## Prepare a version
 

@@ -4,13 +4,13 @@
 
 ## Add as a dependency
 
-`validazio` is built for Scala `3.9.0`; the current project version is `0.4.8`. In an sbt project, declare the dependency as follows:
+`validazio` is built for Scala `3.9.0`; the current project version is `0.4.9`. In an sbt project, declare the dependency as follows:
 
 ```scala
-libraryDependencies += "io.github.michofilip" %% "validazio" % "0.4.8"
+libraryDependencies += "io.github.michofilip" %% "validazio" % "0.4.9"
 ```
 
-This resolves to the module coordinates `io.github.michofilip:validazio_3:0.4.8`. The public registry has not been selected and this version has not been published, so the dependency cannot yet be downloaded. Registry-specific resolver and installation instructions can be added after the destination is chosen and the artifact is published.
+This resolves to the module coordinates `io.github.michofilip:validazio_3:0.4.9`. The public registry has not been selected and this version has not been published, so the dependency cannot yet be downloaded. Registry-specific resolver and installation instructions can be added after the destination is chosen and the artifact is published.
 
 ## Your first validation
 
