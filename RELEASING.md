@@ -17,7 +17,7 @@ Run the same checks as CI:
 ```text
 sbt test
 sbt scalafmtCheckAll
-sbt 'core/package' 'core/makePom'
+sbt 'core/package; core/makePom'
 ```
 
 Before release, inspect the generated `validazio_3-<version>.jar` and matching POM under `target`. Confirm the group ID, artifact name, version, Scala compatibility, MIT license, project URL, and SCM details. Confirm that `root` and `examples` remain skipped for publishing; only `core` is the library artifact.

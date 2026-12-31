@@ -34,7 +34,7 @@ jobs:
     - name: Check formatting
       run: sbt scalafmtCheckAll
     - name: Package core and generate POM
-      run: sbt 'core/package' 'core/makePom'
+      run: sbt 'core/package; core/makePom'
     - name: Validate core package metadata
       run: |
         python - <<'PY'
