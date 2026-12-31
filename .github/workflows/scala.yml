@@ -31,3 +31,74 @@ jobs:
       uses: sbt/setup-sbt@v1
     - name: Run tests
       run: sbt test
+    - name: Check formatting
+      run: sbt scalafmtCheckAll
+    - name: Package core and generate POM
+      run: sbt 'core/package' 'core/makePom'
+    - name: Validate core package metadata
+      run: |
+        python - <<'PY'
+        import re
+        from pathlib import Path
+        from xml.etree import ElementTree as ET
+
+        readme = Path("README.md").read_text(encoding="utf-8")
+        coordinate = re.search(
+            r'"io\.github\.michofilip"\s*%%\s*"validazio"\s*%\s*"([^"]+)"',
+            readme,
+        )
+        if coordinate is None:
+            raise SystemExit("README dependency coordinates were not found")
+
+        version = coordinate.group(1)
+        poms = list(Path("target").rglob(f"validazio_3-{version}.pom"))
+        jars = list(Path("target").rglob(f"validazio_3-{version}.jar"))
+        if len(poms) != 1 or len(jars) != 1:
+            raise SystemExit(
+                f"Expected one core POM and JAR for version {version}; "
+                f"found {len(poms)} POM(s) and {len(jars)} JAR(s)"
+            )
+
+        pom = ET.parse(poms[0]).getroot()
+        namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+
+        def required(path):
+            namespaced_path = "/".join(f"m:{part}" for part in path.split("/"))
+            value = pom.findtext(namespaced_path, default="", namespaces=namespace).strip()
+            if not value:
+                raise SystemExit(f"POM is missing {path}")
+            return value
+
+        expected = {
+            "groupId": "io.github.michofilip",
+            "artifactId": "validazio_3",
+            "version": version,
+            "name": "validazio",
+            "description": "A Scala library for validating values and models, with composable validators and ZIO integration.",
+            "url": "https://github.com/michofilip/validazio",
+            "organization/name": "io.github.michofilip",
+            "scm/url": "https://github.com/michofilip/validazio",
+            "licenses/license/name": "MIT",
+            "licenses/license/url": "https://opensource.org/licenses/MIT",
+        }
+        for path, expected_value in expected.items():
+            actual_value = required(path)
+            if actual_value != expected_value:
+                raise SystemExit(
+                    f"POM {path} mismatch: expected {expected_value!r}, got {actual_value!r}"
+                )
+
+        scala_library = next(
+            (
+                dependency
+                for dependency in pom.findall("m:dependencies/m:dependency", namespace)
+                if dependency.findtext("m:artifactId", namespaces=namespace)
+                == "scala3-library_3"
+            ),
+            None,
+        )
+        if scala_library is None or scala_library.findtext(
+            "m:version", namespaces=namespace
+        ) != "3.9.0":
+            raise SystemExit("POM does not declare Scala 3.9.0 compatibility")
+        PY

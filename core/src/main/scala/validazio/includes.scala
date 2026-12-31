@@ -48,8 +48,8 @@ def isFalse: Validator[Boolean, Boolean] =
     validationFailure = ValidationFailure.IsFalse,
   )
 
-/** Requires a value to be greater than or equal to `min` when `inclusive` is true;
-  * otherwise it must be greater than `min`.
+/** Requires a value to be greater than or equal to `min` when `inclusive` is true; otherwise it must be greater than
+  * `min`.
   */
 def min[T: PartialOrd](min: T, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
@@ -57,8 +57,7 @@ def min[T: PartialOrd](min: T, inclusive: Boolean = true): Validator[T, T] =
     validationFailure = ValidationFailure.Min(min, inclusive),
   )
 
-/** Requires a value to be less than or equal to `max` when `inclusive` is true;
-  * otherwise it must be less than `max`.
+/** Requires a value to be less than or equal to `max` when `inclusive` is true; otherwise it must be less than `max`.
   */
 def max[T: PartialOrd](max: T, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
@@ -66,8 +65,8 @@ def max[T: PartialOrd](max: T, inclusive: Boolean = true): Validator[T, T] =
     validationFailure = ValidationFailure.Max(max, inclusive),
   )
 
-/** Requires a sequence size to be at least `minSize` when `inclusive` is true;
-  * otherwise it must be greater than `minSize`.
+/** Requires a sequence size to be at least `minSize` when `inclusive` is true; otherwise it must be greater than
+  * `minSize`.
   */
 def minSize[T <: Seq[?]](minSize: Int, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
@@ -78,8 +77,7 @@ def minSize[T <: Seq[?]](minSize: Int, inclusive: Boolean = true): Validator[T, 
     validationFailure = ValidationFailure.MinSize(minSize, inclusive),
   )
 
-/** Requires a sequence size to be at most `maxSize` when `inclusive` is true;
-  * otherwise it must be less than `maxSize`.
+/** Requires a sequence size to be at most `maxSize` when `inclusive` is true; otherwise it must be less than `maxSize`.
   */
 def maxSize[T <: Seq[?]](maxSize: Int, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
@@ -90,8 +88,7 @@ def maxSize[T <: Seq[?]](maxSize: Int, inclusive: Boolean = true): Validator[T, 
     validationFailure = ValidationFailure.MaxSize(maxSize, inclusive),
   )
 
-/** Requires a set size to be at least `minSize` when `inclusive` is true;
-  * otherwise it must be greater than `minSize`.
+/** Requires a set size to be at least `minSize` when `inclusive` is true; otherwise it must be greater than `minSize`.
   */
 def minSetSize[T <: Set[?]](minSize: Int, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
@@ -99,8 +96,7 @@ def minSetSize[T <: Set[?]](minSize: Int, inclusive: Boolean = true): Validator[
     validationFailure = ValidationFailure.MinSetSize(minSize, inclusive),
   )
 
-/** Requires a set size to be at most `maxSize` when `inclusive` is true;
-  * otherwise it must be less than `maxSize`.
+/** Requires a set size to be at most `maxSize` when `inclusive` is true; otherwise it must be less than `maxSize`.
   */
 def maxSetSize[T <: Set[?]](maxSize: Int, inclusive: Boolean = true): Validator[T, T] =
   fromPredicate(
@@ -120,9 +116,8 @@ def notBlank: Validator[String, String] =
     validationFailure = ValidationFailure.NotBlank,
   )
 
-/** Requires the string length to be at least `minLength` when `inclusive` is true;
-  * otherwise it must be greater than `minLength`.
-  * Length is measured with `String.length` (UTF-16 code units), not user-perceived characters.
+/** Requires the string length to be at least `minLength` when `inclusive` is true; otherwise it must be greater than
+  * `minLength`. Length is measured with `String.length` (UTF-16 code units), not user-perceived characters.
   */
 def minLength(minLength: Int, inclusive: Boolean = true): Validator[String, String] =
   fromPredicate(
@@ -130,9 +125,8 @@ def minLength(minLength: Int, inclusive: Boolean = true): Validator[String, Stri
     validationFailure = ValidationFailure.MinLength(minLength, inclusive),
   )
 
-/** Requires the string length to be at most `maxLength` when `inclusive` is true;
-  * otherwise it must be less than `maxLength`.
-  * Length is measured with `String.length` (UTF-16 code units), not user-perceived characters.
+/** Requires the string length to be at most `maxLength` when `inclusive` is true; otherwise it must be less than
+  * `maxLength`. Length is measured with `String.length` (UTF-16 code units), not user-perceived characters.
   */
 def maxLength(maxLength: Int, inclusive: Boolean = true): Validator[String, String] =
   fromPredicate(
@@ -140,8 +134,8 @@ def maxLength(maxLength: Int, inclusive: Boolean = true): Validator[String, Stri
     validationFailure = ValidationFailure.MaxLength(maxLength, inclusive),
   )
 
-/** Requires a match for `regex` somewhere in the string; the entire string need not match.
-  * `description` is used for the failure message.
+/** Requires a match for `regex` somewhere in the string; the entire string need not match. `description` is used for
+  * the failure message.
   */
 def containsRegex(regex: String, description: String): Validator[String, String] =
   lazy val compiled = regex.r

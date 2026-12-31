@@ -13,31 +13,37 @@ object ValidationErrorDescriptorSpec extends ZIOSpecDefault {
       suite("default descriptor")(
         test("formats rule failures") {
           val cases = List(
-            error(ValidationFailure.Required) -> "value is required",
-            error(ValidationFailure.IsTrue) -> "value must be true",
-            error(ValidationFailure.IsFalse) -> "value must be false",
-            error(ValidationFailure.Min(2, inclusive = true)) -> "value must be more than or equal to 2",
-            error(ValidationFailure.Min(2, inclusive = false)) -> "value must be more than 2",
-            error(ValidationFailure.Max(2, inclusive = true)) -> "value must be less than or equal to 2",
-            error(ValidationFailure.Max(2, inclusive = false)) -> "value must be less than 2",
-            error(ValidationFailure.MinSize(2, inclusive = true)) -> "value size must be more than or equal to 2",
-            error(ValidationFailure.MinSize(2, inclusive = false)) -> "value size must be more than 2",
-            error(ValidationFailure.MaxSize(2, inclusive = true)) -> "value size must be less than or equal to 2",
-            error(ValidationFailure.MaxSize(2, inclusive = false)) -> "value size must be less than 2",
-            error(ValidationFailure.MinSetSize(2, inclusive = true)) -> "value size must be more than or equal to 2",
+            error(ValidationFailure.Required)                         -> "value is required",
+            error(ValidationFailure.IsTrue)                           -> "value must be true",
+            error(ValidationFailure.IsFalse)                          -> "value must be false",
+            error(ValidationFailure.Min(2, inclusive = true))         -> "value must be more than or equal to 2",
+            error(ValidationFailure.Min(2, inclusive = false))        -> "value must be more than 2",
+            error(ValidationFailure.Max(2, inclusive = true))         -> "value must be less than or equal to 2",
+            error(ValidationFailure.Max(2, inclusive = false))        -> "value must be less than 2",
+            error(ValidationFailure.MinSize(2, inclusive = true))     -> "value size must be more than or equal to 2",
+            error(ValidationFailure.MinSize(2, inclusive = false))    -> "value size must be more than 2",
+            error(ValidationFailure.MaxSize(2, inclusive = true))     -> "value size must be less than or equal to 2",
+            error(ValidationFailure.MaxSize(2, inclusive = false))    -> "value size must be less than 2",
+            error(ValidationFailure.MinSetSize(2, inclusive = true))  -> "value size must be more than or equal to 2",
             error(ValidationFailure.MinSetSize(2, inclusive = false)) -> "value size must be more than 2",
-            error(ValidationFailure.MaxSetSize(2, inclusive = true)) -> "value size must be less than or equal to 2",
+            error(ValidationFailure.MaxSetSize(2, inclusive = true))  -> "value size must be less than or equal to 2",
             error(ValidationFailure.MaxSetSize(2, inclusive = false)) -> "value size must be less than 2",
-            error(ValidationFailure.NotEmpty) -> "value must not be empty",
-            error(ValidationFailure.NotBlank) -> "value must not be blank",
+            error(ValidationFailure.NotEmpty)                         -> "value must not be empty",
+            error(ValidationFailure.NotBlank)                         -> "value must not be blank",
             error(ValidationFailure.MinLength(2, inclusive = true)) -> "value length must be longer than or equal to 2",
             error(ValidationFailure.MinLength(2, inclusive = false)) -> "value length must be longer than 2",
-            error(ValidationFailure.MaxLength(2, inclusive = true)) -> "value length must be shorter than or equal to 2",
+            error(
+              ValidationFailure.MaxLength(2, inclusive = true),
+            ) -> "value length must be shorter than or equal to 2",
             error(ValidationFailure.MaxLength(2, inclusive = false)) -> "value length must be shorter than 2",
             error(ValidationFailure.ContainsRegex("[0-9]", "must contain a digit")) -> "value must contain a digit",
           )
 
-          assertTrue(cases.map((validationError, _) => ValidationErrorDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
+          assertTrue(
+            cases.map((validationError, _) =>
+              ValidationErrorDescriptor.defaultDescriptor.describe(validationError),
+            ) == cases.map(_._2),
+          )
         },
         test("distinguishes a minimum age failure on a field from one at the root") {
           val failure    = ValidationFailure.Min(18, inclusive = true)
@@ -50,25 +56,53 @@ object ValidationErrorDescriptorSpec extends ZIOSpecDefault {
         },
         test("formats paths with fields, indices, and keys") {
           val cases = List(
-            error(ValidationFailure.Required, Field("user.name")) -> "\"user.name\" is required",
+            error(ValidationFailure.Required, Field("user.name"))           -> "\"user.name\" is required",
             error(ValidationFailure.Required, Field("user"), Field("name")) -> "user.name is required",
-            error(ValidationFailure.Required, Key("user.name")) -> "[\"user.name\"] is required",
-            error(ValidationFailure.Required, Field("items[0]")) -> "\"items[0]\" is required",
-            error(ValidationFailure.Required, Field("items"), Index(0)) -> "items[0] is required",
-            error(ValidationFailure.Required, Field("")) -> "\"\" is required",
-            error(ValidationFailure.Required, Field(""), Field("name")) -> "\"\".name is required",
-            error(ValidationFailure.Required, Field("a[")) -> "\"a[\" is required",
-            error(ValidationFailure.Required, Field("a]")) -> "\"a]\" is required",
-            error(ValidationFailure.Required, Field("a\"b")) -> "\"a\\\"b\" is required",
-            error(ValidationFailure.Required, Field("a\\b")) -> "\"a\\\\b\" is required",
-            error(ValidationFailure.Required, Field("requiredChild"), Field("name")) -> "requiredChild.name is required",
-            error(ValidationFailure.Required, Field("listOfChildren"), Index(1), Field("name")) -> "listOfChildren[1].name is required",
-            error(ValidationFailure.Required, Field("mapOfChildren"), Key("Ala"), Field("name")) -> "mapOfChildren[\"Ala\"].name is required",
-            error(ValidationFailure.Required, Field("mapOfChildren"), Key("Ela"), Field("name")) -> "mapOfChildren[\"Ela\"].name is required",
-            error(ValidationFailure.Required, Key(42), Key("A\"l\\a"), Field("name")) -> "[42][\"A\\\"l\\\\a\"].name is required",
+            error(ValidationFailure.Required, Key("user.name"))             -> "[\"user.name\"] is required",
+            error(ValidationFailure.Required, Field("items[0]"))            -> "\"items[0]\" is required",
+            error(ValidationFailure.Required, Field("items"), Index(0))     -> "items[0] is required",
+            error(ValidationFailure.Required, Field(""))                    -> "\"\" is required",
+            error(ValidationFailure.Required, Field(""), Field("name"))     -> "\"\".name is required",
+            error(ValidationFailure.Required, Field("a["))                  -> "\"a[\" is required",
+            error(ValidationFailure.Required, Field("a]"))                  -> "\"a]\" is required",
+            error(ValidationFailure.Required, Field("a\"b"))                -> "\"a\\\"b\" is required",
+            error(ValidationFailure.Required, Field("a\\b"))                -> "\"a\\\\b\" is required",
+            error(
+              ValidationFailure.Required,
+              Field("requiredChild"),
+              Field("name"),
+            ) -> "requiredChild.name is required",
+            error(
+              ValidationFailure.Required,
+              Field("listOfChildren"),
+              Index(1),
+              Field("name"),
+            ) -> "listOfChildren[1].name is required",
+            error(
+              ValidationFailure.Required,
+              Field("mapOfChildren"),
+              Key("Ala"),
+              Field("name"),
+            ) -> "mapOfChildren[\"Ala\"].name is required",
+            error(
+              ValidationFailure.Required,
+              Field("mapOfChildren"),
+              Key("Ela"),
+              Field("name"),
+            ) -> "mapOfChildren[\"Ela\"].name is required",
+            error(
+              ValidationFailure.Required,
+              Key(42),
+              Key("A\"l\\a"),
+              Field("name"),
+            ) -> "[42][\"A\\\"l\\\\a\"].name is required",
           )
 
-          assertTrue(cases.map((validationError, _) => ValidationErrorDescriptor.defaultDescriptor.describe(validationError)) == cases.map(_._2))
+          assertTrue(
+            cases.map((validationError, _) =>
+              ValidationErrorDescriptor.defaultDescriptor.describe(validationError),
+            ) == cases.map(_._2),
+          )
         },
         test("formats custom failures with and without a field prefix") {
           val failure = ValidationFailure.Custom("Expected an integer, got 'abc'")
@@ -113,10 +147,11 @@ object ValidationErrorDescriptorSpec extends ZIOSpecDefault {
           validateZIOWithDefaultDescriptor("").exit.map { result =>
             assertTrue(
               result match {
-                case Exit.Failure(cause) => cause.failureOption.exists(messages =>
-                  messages.size == 2 && messages.toSet == Set("field must not be empty", "field must not be blank"),
-                )
-                case Exit.Success(_)     => false
+                case Exit.Failure(cause) =>
+                  cause.failureOption.exists(messages =>
+                    messages.size == 2 && messages.toSet == Set("field must not be empty", "field must not be blank"),
+                  )
+                case Exit.Success(_) => false
               },
             )
           }

@@ -1,4 +1,4 @@
-ThisBuild / version := "0.4.7"
+ThisBuild / version := "0.4.8"
 
 ThisBuild / scalaVersion := "3.9.0"
 
@@ -20,7 +20,18 @@ lazy val root = rootProject
   .aggregate(core, examples)
 
 lazy val core = project.settings(
-  name := "validazio",
+  name        := "validazio",
+  organization := "io.github.michofilip",
+  description := "A Scala library for validating values and models, with composable validators and ZIO integration.",
+  homepage    := Some(uri("https://github.com/michofilip/validazio")),
+  scmInfo     := Some(
+    ScmInfo(
+      uri("https://github.com/michofilip/validazio"),
+      "scm:git:git@github.com:michofilip/validazio.git",
+      Some("scm:git:git@github.com:michofilip/validazio.git"),
+    ),
+  ),
+  licenses := Seq("MIT" -> uri("https://opensource.org/licenses/MIT")),
   libraryDependencies ++= dependencies,
 )
 

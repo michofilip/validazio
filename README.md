@@ -2,6 +2,16 @@
 
 `validazio` is a Scala library for validating values and models. Validators can be composed to collect errors from independent rules and can transform input data into a separate validated type. The library also provides ZIO integration.
 
+## Add as a dependency
+
+`validazio` is built for Scala `3.9.0`; the current project version is `0.4.8`. In an sbt project, declare the dependency as follows:
+
+```scala
+libraryDependencies += "io.github.michofilip" %% "validazio" % "0.4.8"
+```
+
+This resolves to the module coordinates `io.github.michofilip:validazio_3:0.4.8`. The public registry has not been selected and this version has not been published, so the dependency cannot yet be downloaded. Registry-specific resolver and installation instructions can be added after the destination is chosen and the artifact is published.
+
 ## Your first validation
 
 This example defines independent rules for the fields of `User`. `Validator.forType` creates a field-validator builder for the model. `field` selects a field and applies its label to errors produced by the rules inside its block.

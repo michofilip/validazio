@@ -62,9 +62,9 @@ sealed trait Validator[In, Out] {
   final def unless(predicate: In => Boolean): Validator[In, Option[Out]] =
     when((v: In) => !predicate(v))
 
-  /** Appends `name` to the path only while running this validator. Rules chained after `label` with
-    * `>>`, `<<` or `flatMap` receive the original path. For example, under `profile`, a failure of
-    * `min(18)` in `(required[Int] >> min(18)).label("age")` points to `profile.age`, whereas in
+  /** Appends `name` to the path only while running this validator. Rules chained after `label` with `>>`, `<<` or
+    * `flatMap` receive the original path. For example, under `profile`, a failure of `min(18)` in
+    * `(required[Int] >> min(18)).label("age")` points to `profile.age`, whereas in
     * `required[Int].label("age") >> min(18)` it points to `profile`.
     */
   final def label(name: String): Validator[In, Out] =

@@ -1,8 +1,9 @@
 package validazio
 
 final class FieldBuilder[In] {
-  /** Validates the selected field under `name`. Only the validator passed to `field` uses the field path.
-    * Rules chained afterwards use the parent path.
+
+  /** Validates the selected field under `name`. Only the validator passed to `field` uses the field path. Rules chained
+    * afterwards use the parent path.
     *
     * For `User(Some(15))` at the root, the default descriptor reports `age` or `value` respectively:
     * {{{
